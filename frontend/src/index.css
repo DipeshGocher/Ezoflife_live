@@ -104,6 +104,15 @@ html {
     -webkit-touch-callout: none;
   }
 
+  /* Nothing may be wider than the screen it sits on (small phones, iPhone 12 mini, iPad). */
+  img, video, canvas, iframe {
+    max-width: 100%;
+  }
+  input, select, textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   input, textarea, [contenteditable="true"], .selectable {
     user-select: text;
     -webkit-user-select: text;

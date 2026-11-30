@@ -10,13 +10,13 @@ import { createPortal } from 'react-dom';
  * screen, which pushed the button off-screen during page transitions.
  * A spacer is rendered in place so the last content is never hidden behind it.
  */
-const StickyCta = ({ children, className = '', aboveNav = true }) => {
+const StickyCta = ({ children, className = '', aboveNav = true, maxWidth = 'max-w-2xl' }) => {
   const bar = (
     <div
       data-testid="sticky-cta"
       className={`fixed ${aboveNav ? 'bottom-16' : 'bottom-0'} left-0 right-0 px-6 py-2 bg-white/80 backdrop-blur-md border-t border-slate-200/60 z-[40] ${className}`}
     >
-      <div className="max-w-2xl mx-auto">{children}</div>
+      <div className={`${maxWidth} mx-auto`}>{children}</div>
     </div>
   );
   return (

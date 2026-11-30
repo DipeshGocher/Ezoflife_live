@@ -358,7 +358,7 @@ const UserProfilePage = () => {
         </div>
 
         {/* LOGOUT ACTION: always on screen, above the bottom navigation */}
-        <StickyCta>
+        <StickyCta maxWidth="max-w-md">
           <button
             onClick={() => {
               useLocationStore.getState().clearLocation();

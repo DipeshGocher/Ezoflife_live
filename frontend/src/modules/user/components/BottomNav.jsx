@@ -103,7 +103,7 @@ const BottomNav = () => {
               {isActive && (
                 <motion.div
                   layoutId="activeNavBubble"
-                  className="absolute w-12 h-12 bg-black rounded-full shadow-lg shadow-black/20 z-0"
+                  className="absolute w-[4.5rem] max-w-[92%] h-12 bg-black rounded-full shadow-lg shadow-black/20 z-0"
                   transition={{ type: "spring", stiffness: 400, damping: 30 }}
                 />
               )}
@@ -116,7 +116,7 @@ const BottomNav = () => {
                   }}>
                   {item.icon}
                 </span>
-                <span className="font-headline font-black text-[7px] uppercase tracking-widest">
+                <span className="font-headline font-black text-[7px] uppercase tracking-wider whitespace-nowrap">
                   {item.label}
                 </span>
                 <NotificationBubble dot count={bubbleFor(item.path)} className="!-top-2 !-right-1" />

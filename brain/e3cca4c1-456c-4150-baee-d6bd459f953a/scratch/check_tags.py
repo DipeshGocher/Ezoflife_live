@@ -1,6 +1,8 @@
 
 import sys
 
+import utils.transport
+import utils.session
 def check_tags(content):
     tags = ['div', 'main', 'section', 'button', 'span', 'h1', 'h2', 'h3', 'h4', 'StepWrapper', 'motion.div', 'AnimatePresence', 'motion.button']
     counts = {t: 0 for t in tags}
