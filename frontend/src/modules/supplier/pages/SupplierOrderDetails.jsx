@@ -3,6 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { b2bOrderApi, UPLOADS_URL } from "../../../lib/api";
 import toast from "react-hot-toast";
+import RejectOrderDialog from "../components/RejectOrderDialog";
+import FreeDeliveryNotice from "../components/FreeDeliveryNotice";
 
 const SupplierOrderDetails = () => {
   const navigate = useNavigate();
@@ -14,6 +16,7 @@ const SupplierOrderDetails = () => {
   const [isOverdue, setIsOverdue] = useState(false);
   const [targetDateStr, setTargetDateStr] = useState("");
   const [selectedImage, setSelectedImage] = useState(null);
+  const [rejecting, setRejecting] = useState(false);
 
   const b2bStatusMapSupplier = {
     SUBMITTED: {
@@ -304,6 +307,15 @@ const SupplierOrderDetails = () => {
     } finally {
       setUpdating(false);
     }
+  };
+
+  const canReject = ["SUBMITTED", "CONFIRMED", "ACCEPTED"].includes(String(order?.status || "").toUpperCase());
+
+  const handleReject = async (reason) => {
+    await b2bOrderApi.reject(order._id, reason);
+    toast.success("Order rejected. The vendor has been told.");
+    setRejecting(false);
+    await fetchOrder();
   };
 
   const getImageUrl = (item) => {
@@ -717,6 +729,15 @@ const SupplierOrderDetails = () => {
           })}
         </section>
 
+        <FreeDeliveryNotice order={order} />
+
+        {String(order.status).toUpperCase() === "REJECTED" && order.rejection?.reason && (
+          <div data-testid="rejected-reason" className="rounded-2xl border border-rose-200 bg-rose-50 text-rose-700 px-4 py-3">
+            <p className="text-[10px] font-black uppercase tracking-widest">You rejected this order</p>
+            <p className="text-xs font-bold">Reason: {order.rejection.reason}</p>
+          </div>
+        )}
+
         {/* BOTTOM ACTIONS AREA */}
         {nextStatus && (
           <section className="flex flex-col items-center gap-4 mt-2">
@@ -741,7 +762,18 @@ const SupplierOrderDetails = () => {
             </motion.button>
           </section>
         )}
+        {canReject && (
+          <button
+            type="button"
+            data-testid="reject-order"
+            onClick={() => setRejecting(true)}
+            className="w-full py-3.5 rounded-2xl border border-rose-200 bg-rose-50 text-rose-600 font-black text-[11px] uppercase tracking-[0.1em] active:scale-95 transition-all">
+            Reject order
+          </button>
+        )}
       </main>
+
+      {rejecting && <RejectOrderDialog order={order} onConfirm={handleReject} onClose={() => setRejecting(false)} />}
 
       {/* Fullscreen Image Modal */}
       {selectedImage && (

@@ -42,8 +42,8 @@ const VendorHeader = () => {
             whileHover={{ scale: 1.05 }}
             className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden cursor-pointer border border-slate-200"
           >
-            {userData.avatar ? (
-              <img src={userData.avatar} alt="Profile" className="w-full h-full object-cover" />
+            {(userData.image || userData.avatar) ? (
+              <img src={userData.image || userData.avatar} alt="Profile" className="w-full h-full object-cover" />
             ) : (
               <span className="material-symbols-outlined text-slate-500 text-[20px]">person</span>
             )}

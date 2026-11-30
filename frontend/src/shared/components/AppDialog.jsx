@@ -49,7 +49,7 @@ function DialogContent({ dialog, settle }) {
     }
   };
 
-  return <div className="fixed inset-0 flex items-center justify-center bg-slate-950/50 px-5 py-8 backdrop-blur-sm" style={{ zIndex: 2147483647 }}>
+  return <div data-fullscreen className="fixed inset-0 flex items-center justify-center bg-slate-950/50 px-5 py-8 backdrop-blur-sm" style={{ zIndex: 2147483647 }}>
     <section ref={panel} role={isAlert ? 'alertdialog' : 'dialog'} aria-modal="true"
       aria-labelledby={`dialog-title-${dialog.id}`} aria-describedby={`dialog-message-${dialog.id}`}
       onKeyDown={handleKeyDown}

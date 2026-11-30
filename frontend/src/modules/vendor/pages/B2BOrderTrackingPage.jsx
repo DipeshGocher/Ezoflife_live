@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { b2bOrderApi } from '../../../lib/api';
+import VendorOrderNotice from '../components/VendorOrderNotice';
 import { toast } from 'react-hot-toast';
 import { GoogleMap, useJsApiLoader, Marker, Polyline, DirectionsRenderer } from '@react-google-maps/api';
 import { GOOGLE_MAPS_LOADER_OPTIONS } from '../../../lib/googleMaps';
@@ -409,6 +410,11 @@ const B2BOrderTrackingPage = () => {
                   </div>
               </motion.section>
           )}
+
+          {/* Placed orders cannot be changed by the vendor: who to contact (or why it was rejected) */}
+          <motion.section variants={itemVariants}>
+            <VendorOrderNotice order={order} />
+          </motion.section>
 
           {/* Status Timeline */}
           <motion.section variants={itemVariants} className="relative py-2">

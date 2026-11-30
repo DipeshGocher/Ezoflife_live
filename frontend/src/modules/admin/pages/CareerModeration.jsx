@@ -482,9 +482,9 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
       render: (val, row) => (
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500 overflow-hidden shrink-0 shadow-inner">
-            {row.applicant?.profileImage ? (
+            {row.applicant?.image ? (
               <img
-                src={row.applicant.profileImage}
+                src={row.applicant.image}
                 alt=""
                 className="w-full h-full object-cover"
               />
@@ -1218,9 +1218,9 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
               <div className="flex justify-between items-start mb-6">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 bg-indigo-50 border border-indigo-100 rounded-2xl flex items-center justify-center text-indigo-500 overflow-hidden shadow-inner">
-                    {viewingApp.applicant?.profileImage ? (
+                    {viewingApp.applicant?.image ? (
                       <img
-                        src={viewingApp.applicant.profileImage}
+                        src={viewingApp.applicant.image}
                         alt=""
                         className="w-full h-full object-cover"
                       />

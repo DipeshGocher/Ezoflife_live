@@ -12,6 +12,7 @@ const SupplierAuth = () => {
     const [registerCompany, setRegisterCompany] = useState('');
     const [registerPhone, setRegisterPhone] = useState('');
     const [apiError, setApiError] = useState('');
+    const [busy, setBusy] = useState(false);
 
     const isLoginValid = loginPhone.length === 10 && /^\d+$/.test(loginPhone);
     const isRegisterValid = registerCompany.length >= 3 && registerPhone.length === 10 && /^\d+$/.test(registerPhone);
@@ -112,8 +113,9 @@ const SupplierAuth = () => {
                                                 variants={itemVariants}
                                                 whileTap={isLoginValid ? { scale: 0.98 } : {}}
                                                 onClick={async () => {
-                                                    if (isLoginValid) {
+                                                    if (isLoginValid && !busy) {
                                                         setApiError('');
+                                                        setBusy(true);
                                                         try {
                                                             const response = await authApi.requestOtp(loginPhone, 'WhatsApp', 'login', 'Supplier');
                                                             if (response.message === 'OTP sent successfully') {
@@ -123,13 +125,15 @@ const SupplierAuth = () => {
                                                             }
                                                         } catch (err) {
                                                             setApiError('Server error');
+                                                        } finally {
+                                                            setBusy(false);
                                                         }
                                                     }
                                                 }}
-                                                disabled={!isLoginValid}
+                                                disabled={!isLoginValid || busy}
                                                 className={`w-full font-headline font-black py-6 rounded-2xl shadow-xl tracking-[0.2em] uppercase text-[10px] transition-all duration-300 ${isLoginValid ? 'bg-primary text-on-primary shadow-primary/20' : 'bg-surface-container-high text-on-surface/20 cursor-not-allowed opacity-40'}`}
                                             >
-                                                Authenticate Source
+                                                {busy ? 'Sending...' : 'Authenticate Source'}
                                             </motion.button>
                                             {apiError && isLogin && (
                                                 <p className="text-[10px] text-error font-black text-center mt-2 animate-pulse">{apiError}</p>
@@ -177,8 +181,9 @@ const SupplierAuth = () => {
                                                 variants={itemVariants}
                                                 whileTap={isRegisterValid ? { scale: 0.98 } : {}}
                                                 onClick={async () => {
-                                                    if (isRegisterValid) {
+                                                    if (isRegisterValid && !busy) {
                                                         setApiError('');
+                                                        setBusy(true);
                                                         try {
                                                             const response = await authApi.requestOtp(registerPhone, 'WhatsApp', 'signup', 'Supplier');
                                                             if (response.message === 'OTP sent successfully') {
@@ -188,13 +193,15 @@ const SupplierAuth = () => {
                                                             }
                                                         } catch (err) {
                                                             setApiError('Server error');
+                                                        } finally {
+                                                            setBusy(false);
                                                         }
                                                     }
                                                 }}
-                                                disabled={!isRegisterValid}
+                                                disabled={!isRegisterValid || busy}
                                                 className={`w-full font-headline font-black py-6 rounded-2xl shadow-xl tracking-[0.2em] uppercase text-[10px] mt-4 transition-all duration-300 ${isRegisterValid ? 'bg-primary text-on-primary shadow-primary/20' : 'bg-surface-container-high text-on-surface/20 cursor-not-allowed opacity-40'}`}
                                             >
-                                                Submit Partnership Request
+                                                {busy ? 'Sending...' : 'Submit Partnership Request'}
                                             </motion.button>
                                             {apiError && !isLogin && (
                                                 <p className="text-[10px] text-error font-black text-center mt-4 animate-pulse">{apiError}</p>

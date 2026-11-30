@@ -1,10 +1,12 @@
 import { servicePricing } from '../../../lib/servicePricing';
+import FieldLabel from '../../../shared/components/FieldLabel';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
-import { authApi, serviceApi, promotionApi, BASE_URL } from '../../../lib/api';
+import { authApi, serviceApi, promotionApi, vendorServiceApi, BASE_URL } from '../../../lib/api';
 import VendorHeader from '../components/VendorHeader';
+import { AvailableServicesPanel, ServiceRequestsPanel } from '../components/ServiceCatalogTabs';
 
 const VendorMyServices = () => {
     const navigate = useNavigate();
@@ -13,21 +15,23 @@ const VendorMyServices = () => {
     const [showAddModal, setShowAddModal] = useState(false);
     const [editMode, setEditMode] = useState(false);
     const [creating, setCreating] = useState(false);
-    const [activeTab, setActiveTab] = useState('active'); // 'active' | 'pending'
+    const [activeTab, setActiveTab] = useState('active'); // 'active' | 'available' | 'requests'
+    const [availableServices, setAvailableServices] = useState([]);
+    const [serviceRequests, setServiceRequests] = useState([]);
+    const [providingId, setProvidingId] = useState(null);
     const [showEditServiceModal, setShowEditServiceModal] = useState(false);
     const [editingService, setEditingService] = useState(null);
     const [editingPrice, setEditingPrice] = useState('');
     const [editingActive, setEditingActive] = useState(true);
 
+    // "Active Services": what the vendor already provides (approved). A service the vendor proposed that has been
+    // promoted into the shared catalogue is represented by its catalogue entry, so it is not listed twice.
     const filteredServices = useMemo(() => {
-        return services.filter(service => {
-            if (activeTab === 'active') {
-                return service.approvalStatus === 'Approved' || service.approvalStatus === null || service.approvalStatus === undefined;
-            } else {
-                return service.approvalStatus === 'Pending' || service.approvalStatus === 'Rejected' || service.approvalStatus === 'Offered';
-            }
-        });
-    }, [services, activeTab]);
+        return services.filter(service =>
+            !service.promotedToMasterId &&
+            (service.approvalStatus === 'Approved' || service.approvalStatus === null || service.approvalStatus === undefined)
+        );
+    }, [services]);
     const [newService, setNewService] = useState({
         name: '',
         category: '',
@@ -202,9 +206,34 @@ const VendorMyServices = () => {
         } catch (error) {
             console.error('Error fetching services:', error);
         } finally {
-            setTimeout(() => {
-                setLoading(false);
-            }, 5000);
+            setLoading(false);
+        }
+    };
+
+    // The catalogue tabs come from the server so they are always current: the full list of active services the
+    // vendor can still add, and every request with its status.
+    const loadCatalogTabs = async () => {
+        try {
+            const [available, requests] = await Promise.all([vendorServiceApi.getAvailable(), vendorServiceApi.getRequests()]);
+            setAvailableServices(Array.isArray(available) ? available : []);
+            setServiceRequests(Array.isArray(requests) ? requests : []);
+        } catch (err) {
+            console.error('Error loading service catalogue:', err);
+        }
+    };
+
+    const handleProvideService = async (serviceId) => {
+        try {
+            setProvidingId(serviceId);
+            await vendorServiceApi.request(serviceId);
+            toast.success('Request sent. It is now awaiting the admin.');
+            await loadCatalogTabs();
+            setActiveTab('requests');
+        } catch (err) {
+            toast.error(err.message || 'Could not send the request');
+            loadCatalogTabs();
+        } finally {
+            setProvidingId(null);
         }
     };
 
@@ -212,6 +241,7 @@ const VendorMyServices = () => {
         document.title = 'Manage My Services | Spinzyt';
         if (vendorId) {
             fetchConfig();
+            loadCatalogTabs();
         }
     }, [vendorId]);
 
@@ -400,6 +430,8 @@ const VendorMyServices = () => {
                 unit: 'Per Kg'
             });
             fetchConfig(); // Refresh services
+            loadCatalogTabs();
+            setActiveTab('requests');
         } catch (err) {
             console.error('Failed to create custom service:', err);
             toast.error('Error creating custom service');
@@ -446,7 +478,7 @@ const VendorMyServices = () => {
                 };
 
                 if (existingIdx !== -1) {
-                    currentServices[existingIdx] = updatedServiceForProfile;
+                    currentServices[existingIdx] = { ...currentServices[existingIdx], ...updatedServiceForProfile };
                 } else {
                     currentServices.push(updatedServiceForProfile);
                 }
@@ -573,47 +605,82 @@ const VendorMyServices = () => {
                                 >
                                     Create
                                 </button>
-                                <button 
-                                    onClick={() => editMode ? handleGlobalSave() : setEditMode(true)}
-                                    className="px-4 py-2.5 bg-slate-900 text-white rounded-xl flex items-center justify-center min-w-[80px] shadow-md shadow-slate-900/20 hover:scale-105 transition-all text-[10px] font-black uppercase tracking-widest"
-                                >
-                                    {editMode ? 'Save' : 'Edit'}
-                                </button>
+                                {activeTab === 'active' && (
+                                    <button
+                                        onClick={() => editMode ? handleGlobalSave() : setEditMode(true)}
+                                        className="px-4 py-2.5 bg-slate-900 text-white rounded-xl flex items-center justify-center min-w-[80px] shadow-md shadow-slate-900/20 hover:scale-105 transition-all text-[10px] font-black uppercase tracking-widest"
+                                    >
+                                        {editMode ? 'Save' : 'Edit'}
+                                    </button>
+                                )}
                             </div>
                         </header>
 
                         {/* Tabs */}
-                        <div className="flex gap-6 border-b border-slate-100 pb-0.5 mt-2">
+                        <div className="flex gap-6 border-b border-slate-100 pb-0.5 mt-2 overflow-x-auto">
                             <button
-                                onClick={() => {
-                                    setActiveTab('active');
-                                    setEditMode(false);
-                                }}
-                                className={`text-xs font-black uppercase tracking-widest pb-3 px-1 relative transition-colors ${
+                                type="button"
+                                data-testid="tab-active"
+                                onClick={() => { setActiveTab('active'); setEditMode(false); }}
+                                className={`text-xs font-black uppercase tracking-widest pb-3 px-1 relative transition-colors flex items-center gap-2 whitespace-nowrap ${
                                     activeTab === 'active' ? 'text-slate-900' : 'text-slate-400 hover:text-slate-800'
                                 }`}
                             >
                                 Active Services
+                                
                                 {activeTab === 'active' && (
                                     <motion.div layoutId="activeTabUnderline" className="absolute bottom-0 left-0 right-0 h-0.5 bg-slate-900" />
                                 )}
                             </button>
                             <button
-                                onClick={() => {
-                                    setActiveTab('pending');
-                                    setEditMode(false);
-                                }}
-                                className={`text-xs font-black uppercase tracking-widest pb-3 px-1 relative transition-colors ${
-                                    activeTab === 'pending' ? 'text-slate-900' : 'text-slate-400 hover:text-slate-800'
+                                type="button"
+                                data-testid="tab-available"
+                                onClick={() => { setActiveTab('available'); setEditMode(false); }}
+                                className={`text-xs font-black uppercase tracking-widest pb-3 px-1 relative transition-colors flex items-center gap-2 whitespace-nowrap ${
+                                    activeTab === 'available' ? 'text-slate-900' : 'text-slate-400 hover:text-slate-800'
+                                }`}
+                            >
+                                Available Services
+                                <span className="min-w-5 h-5 px-1.5 rounded-full bg-slate-900 text-white text-[9px] font-black inline-flex items-center justify-center tabular-nums">{availableServices.length}</span>
+                                {activeTab === 'available' && (
+                                    <motion.div layoutId="activeTabUnderline" className="absolute bottom-0 left-0 right-0 h-0.5 bg-slate-900" />
+                                )}
+                            </button>
+                            <button
+                                type="button"
+                                data-testid="tab-requests"
+                                onClick={() => { setActiveTab('requests'); setEditMode(false); }}
+                                className={`text-xs font-black uppercase tracking-widest pb-3 px-1 relative transition-colors flex items-center gap-2 whitespace-nowrap ${
+                                    activeTab === 'requests' ? 'text-slate-900' : 'text-slate-400 hover:text-slate-800'
                                 }`}
                             >
                                 Service Requests
-                                {activeTab === 'pending' && (
+                                <span className="min-w-5 h-5 px-1.5 rounded-full bg-slate-900 text-white text-[9px] font-black inline-flex items-center justify-center tabular-nums">{serviceRequests.filter(r => r.status === 'awaiting').length}</span>
+                                {activeTab === 'requests' && (
                                     <motion.div layoutId="activeTabUnderline" className="absolute bottom-0 left-0 right-0 h-0.5 bg-slate-900" />
                                 )}
                             </button>
                         </div>
- 
+
+                        {activeTab === 'available' && (
+                            <section className="space-y-4">
+                                <p className="text-xs font-medium text-slate-500">
+                                    Every active service on the platform that you do not provide yet. Tap "Provide this service" and the admin will review your request.
+                                </p>
+                                <AvailableServicesPanel services={availableServices} onProvide={handleProvideService} busyId={providingId} />
+                            </section>
+                        )}
+
+                        {activeTab === 'requests' && (
+                            <section className="space-y-4">
+                                <p className="text-xs font-medium text-slate-500">
+                                    The services you asked for, and what the admin decided.
+                                </p>
+                                <ServiceRequestsPanel requests={serviceRequests} />
+                            </section>
+                        )}
+
+                        {activeTab === 'active' && (
                         <section className="space-y-6">
                             <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
                                 <div className="overflow-x-auto">
@@ -730,6 +797,7 @@ const VendorMyServices = () => {
                                 </div>
                             </div>
                         </section>
+                        )}
                     </>
                 )}
 
@@ -765,7 +833,7 @@ const VendorMyServices = () => {
                             <form onSubmit={handleCreateService} className="space-y-4 text-left">
                                 {/* Item Name */}
                                 <div className="space-y-1.5 text-left">
-                                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Item Name</label>
+                                    <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required>Item Name</FieldLabel>
                                     <input 
                                         type="text"
                                         required
@@ -779,7 +847,7 @@ const VendorMyServices = () => {
                                 {/* Category & Subcategory Row */}
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Category</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required>Category</FieldLabel>
                                         <input 
                                             type="text"
                                             required
@@ -790,7 +858,7 @@ const VendorMyServices = () => {
                                         />
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Sub Category</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required>Sub Category</FieldLabel>
                                         <input 
                                             type="text"
                                             required
@@ -805,7 +873,7 @@ const VendorMyServices = () => {
                                 {/* Price & Unit Row */}
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Price (₹)</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required>Price (₹)</FieldLabel>
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                             <input 
@@ -926,7 +994,7 @@ const VendorMyServices = () => {
 
                                 {/* Price Field */}
                                 <div className="space-y-1.5 text-left">
-                                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Base Price (₹)</label>
+                                    <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required>Base Price (₹)</FieldLabel>
                                     <div className="relative">
                                         <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                         <input 

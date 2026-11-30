@@ -1,5 +1,5 @@
 import express from 'express';
-import { getTicketEvidence, assignTicket, getSupportStaff, createTicket, getCustomerTickets, getAllTickets, addMessage, updateTicketStatus, getTicketDetails, updateTicket, deleteTicket, getTicketByOrder } from '../controllers/ticketController.js';
+import { markSeen, getMyAwaiting, getTicketEvidence, assignTicket, getSupportStaff, createTicket, getCustomerTickets, getAllTickets, addMessage, updateTicketStatus, getTicketDetails, updateTicket, deleteTicket, getTicketByOrder } from '../controllers/ticketController.js';
 import { verifyAdmin, verifyUser } from '../middleware/authMiddleware.js';
 const router = express.Router();
 router.get('/admin/:ticketId/evidence', verifyAdmin, getTicketEvidence);
@@ -9,7 +9,9 @@ router.get('/admin/all', verifyAdmin, getAllTickets);
 router.patch('/admin/:ticketId/status', verifyAdmin, updateTicketStatus);
 router.post('/create', verifyUser, createTicket);
 router.get('/customer/:customerId', verifyUser, getCustomerTickets);
+router.get('/my/awaiting', verifyUser, getMyAwaiting);
 router.get('/order/:orderId', verifyUser, getTicketByOrder);
+router.post('/:ticketId/seen', verifyUser, markSeen);
 router.get('/:ticketId', verifyUser, getTicketDetails);
 router.put('/:ticketId', verifyUser, updateTicket);
 router.delete('/:ticketId', verifyAdmin, deleteTicket);

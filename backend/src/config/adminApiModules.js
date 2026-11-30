@@ -84,6 +84,7 @@ const RULES = [
     [ANY, /^\/api\/media\/upload-pdf$/, ['Privacy Policy', 'Terms & Conditions']],
 
     // Marketing
+    [ANY, /^\/api\/notifications\/broadcast$/, ['Notifications']],
     [READ, /^\/api\/ads\/all$/, ['Splash Ads']],
     [WRITE, /^\/api\/ads(\/|$)/, ['Splash Ads']],
     [ANY, /^\/api\/media\/inquiries(\/|$)/, ['Advertise', 'Settings']],

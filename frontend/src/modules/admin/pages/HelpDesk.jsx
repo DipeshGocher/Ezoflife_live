@@ -9,6 +9,7 @@ import { MessageSquare, Search, User, Send, Loader2, ArrowLeft, Package } from '
 import io from 'socket.io-client';
 import PageHeader from '../components/common/PageHeader';
 import { ticketApi, adminApi } from '../../../lib/api';
+import NotificationBubble from '../../../shared/components/NotificationBubble';
 import toast from 'react-hot-toast';
 import { FilterLabel } from "../components/common/FilterLabel";
 
@@ -137,6 +138,16 @@ export default function HelpDesk() {
     fetchAllTickets();
   }, [activeTab]);
 
+  // Keep the list (and its bubbles) fresh without touching the open chat: a new reply from a customer, vendor or
+  // supplier shows up on its own, and an answered ticket loses its bubble.
+  useEffect(() => {
+    const refresh = async () => {
+      try { setTickets(await ticketApi.getAllTickets()); } catch { /* keep what is on screen */ }
+    };
+    const timer = setInterval(refresh, 15000);
+    return () => clearInterval(timer);
+  }, []);
+
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [selectedTicket?.messages]);
@@ -227,6 +238,17 @@ export default function HelpDesk() {
     return ['All', ...new Set(ids)];
   }, [tickets, activeTab]);
 
+  // Waiting for the admin: open tickets where the other side spoke last (older tickets with no marker count too).
+  const needsAdminReply = (t) =>
+    ['Open', 'In Progress'].includes(t.status) && (!t.awaiting || t.awaiting === 'Admin') &&
+    !['Missing Items', 'Damaged Items', 'Wrong Items'].includes(t.category);
+  const awaitingByRole = useMemo(() => {
+    const counts = { Customer: 0, Vendor: 0, Supplier: 0 };
+    tickets.forEach((t) => { if (needsAdminReply(t) && counts[getTicketRole(t)] !== undefined) counts[getTicketRole(t)] += 1; });
+    return counts;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tickets]);
+
   const filteredTickets = useMemo(() => {
     return tickets.filter(t => {
       const matchesRole = getTicketRole(t) === activeTab;
@@ -293,7 +315,7 @@ export default function HelpDesk() {
               <button
                 key={tab.id}
                 onClick={() => setSearchParams({ activeTab: tab.id })}
-                className={`flex-1 py-2 px-2 rounded-sm text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
+                className={`relative flex-1 py-2 px-2 rounded-sm text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
                   activeTab === tab.id
                     ? 'bg-slate-900 text-white shadow-sm'
                     : 'text-slate-500 hover:text-slate-900 hover:bg-slate-200/50'
@@ -305,6 +327,7 @@ export default function HelpDesk() {
                 }`}>
                   {tab.count}
                 </span>
+                <NotificationBubble count={awaitingByRole[tab.id]} label="ticket waiting for your reply" labelPlural="tickets waiting for your reply" />
               </button>
             ))}
           </div>
@@ -382,6 +405,11 @@ export default function HelpDesk() {
                   <div className="flex justify-between items-start mb-3">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-black text-slate-900 tabular-nums">#{ticket?._id?.slice(-6).toUpperCase() || '...'}</span>
+                      {needsAdminReply(ticket) && (
+                        <span data-testid="needs-reply" className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-white">
+                          Needs reply
+                        </span>
+                      )}
                       <span className={`px-1.5 py-0.5 rounded-sm text-[8px] font-black uppercase tracking-widest ${
                         ticket.status === 'Resolved' ? 'bg-emerald-50 text-emerald-600' : 
                         ticket.status === 'Open' ? 'bg-amber-50 text-amber-600' : 

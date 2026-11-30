@@ -144,9 +144,9 @@ const UserHeader = () => {
             onClick={handleProfileClick}
             whileHover={{ scale: 1.05 }}
             className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden cursor-pointer border border-slate-200">
-            {userData.avatar ? (
+            {(userData.image || userData.avatar) ? (
               <img
-                src={userData.avatar}
+                src={userData.image || userData.avatar}
                 alt="Profile"
                 className="w-full h-full object-cover"
               />

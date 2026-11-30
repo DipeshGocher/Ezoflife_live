@@ -17,6 +17,7 @@ import { onMessageListener } from "./lib/firebase";
 import toast, { Toaster } from "react-hot-toast";
 import ErrorBoundary from "./shared/components/ErrorBoundary";
 import SplashAdGate from "./shared/components/SplashAdGate";
+import ServerWakingNotice from "./shared/components/ServerWakingNotice";
 import "./index.css";
 
 function App() {
@@ -45,6 +46,7 @@ function App() {
       <Toaster />
       <GlobalToast />
       <AppDialog />
+      <ServerWakingNotice />
       <LocationPrompt />
       <LocationPicker isLoaded={isLoaded} />
       <ErrorBoundary>

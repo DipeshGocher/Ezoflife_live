@@ -5,8 +5,13 @@ import toast from 'react-hot-toast';
 import { authApi, geofenceApi } from '../../../lib/api';
 import { useLocationStore } from '../../../shared/stores/locationStore';
 import { locationService } from '../../../lib/locationService';
+import { NO_LOCATION, hasLocation } from '../../../lib/addressUtils';
+import ProfilePhoto from '../../../shared/components/ProfilePhoto';
+import FieldLabel from '../../../shared/components/FieldLabel';
+import StickyCta from '../../../shared/components/StickyCta';
+import { GENDER_OPTIONS, syncStoredUser } from '../../../lib/profilePhoto';
+import ThemedSelect from '../../../shared/components/ThemedSelect';
 
-const defaultCenter = { lat: 22.7196, lng: 75.8577 }; // Indore as default
 
 const UserProfilePage = () => {
   const navigate = useNavigate();
@@ -16,7 +21,7 @@ const UserProfilePage = () => {
     displayName: user.displayName || '',
     email: user.email || '',
     phone: user.phone || '',
-    image: user.image || '',
+    gender: user.gender || '',
     paymentDetails: {
       upi: user.paymentDetails?.upi || '',
       card: user.paymentDetails?.card || ''
@@ -38,7 +43,7 @@ const UserProfilePage = () => {
               displayName: freshUser.displayName || prev.displayName,
               email: freshUser.email || prev.email,
               phone: freshUser.phone || prev.phone,
-              image: freshUser.image || prev.image,
+              gender: freshUser.gender || prev.gender,
               paymentDetails: {
                 upi: freshUser.paymentDetails?.upi || prev.paymentDetails?.upi || '',
                 card: freshUser.paymentDetails?.card || prev.paymentDetails?.card || ''
@@ -53,15 +58,9 @@ const UserProfilePage = () => {
     fetchProfile();
   }, []);
 
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData({ ...formData, image: reader.result });
-      };
-      reader.readAsDataURL(file);
-    }
+  // The photo is changed from its own pencil button (ProfilePhoto), not through this form.
+  const handlePhotoUpdated = (updated) => {
+    setUser(prev => ({ ...prev, ...updated }));
   };
 
   const handleSave = async () => {
@@ -70,8 +69,13 @@ const UserProfilePage = () => {
       const userId = user._id || user.id;
       if (!userId) throw new Error('User not found');
 
-      const updatedUser = await authApi.updateProfile(userId, formData);
+      if (!formData.displayName.trim()) { toast.error('Full name is required'); setLoading(false); return; }
+      if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) { toast.error('Enter a valid email address'); setLoading(false); return; }
+
+      const { phone: _phone, ...editable } = formData; // login number cannot be changed here
+      const updatedUser = await authApi.updateProfile(userId, { ...editable, displayName: formData.displayName.trim(), email: formData.email.trim() });
       localStorage.setItem('user', JSON.stringify(updatedUser));
+      syncStoredUser(updatedUser);
       setUser(updatedUser);
       setIsEditing(false);
       toast.success('Profile updated successfully');
@@ -104,7 +108,7 @@ const UserProfilePage = () => {
         address: targetAddress.address,
         city: targetAddress.city || '',
         pincode: targetAddress.pincode || '',
-        location: (targetAddress.location && targetAddress.location.lat !== 0) ? targetAddress.location : defaultCenter
+        location: hasLocation(targetAddress.location) ? targetAddress.location : NO_LOCATION
       });
 
       localStorage.setItem('user', JSON.stringify(updatedUser));
@@ -136,11 +140,6 @@ const UserProfilePage = () => {
         } catch (e) {
           console.error('[Geocoding] Pincode sync failed:', e);
         }
-      }
-
-      if (!finalLat && !finalLng) {
-        finalLat = defaultCenter.lat;
-        finalLng = defaultCenter.lng;
       }
 
       useLocationStore.getState().setLocation({
@@ -219,37 +218,35 @@ const UserProfilePage = () => {
           
           {/* 1. USER INFO SECTION (TOP OF BOX) */}
           <section className="p-6 border-b border-slate-50 flex flex-col items-start space-y-4">
-            <div className="relative group">
-              <div className="w-20 h-20 rounded-[1.8rem] bg-slate-100 border-2 border-white shadow-lg overflow-hidden">
-                <img
-                  src={formData.image || user.image || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200"}
-                  alt="Profile"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              {isEditing && (
-                <label className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-[1.8rem] cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity">
-                  <input type="file" className="hidden" onChange={handleImageChange} accept="image/*" />
-                  <span className="material-symbols-outlined text-white text-xl">photo_camera</span>
-                </label>
-              )}
-            </div>
+            <ProfilePhoto user={user} onUpdated={handlePhotoUpdated} sizeClass="w-20 h-20" roundedClass="rounded-[1.8rem]" />
 
             <div className="w-full space-y-5">
               {isEditing ? (
                 <div className="space-y-3">
                   <div className="space-y-1">
-                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Full Name</p>
+                    <FieldLabel as="p" required hint="Your name as it should appear on orders and invoices." className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Full Name</FieldLabel>
                     <input type="text" value={formData.displayName} onChange={(e) => setFormData({...formData, displayName: e.target.value})} className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3.5 text-xs font-black text-slate-900 outline-none focus:bg-white focus:border-slate-950 transition-all" />
                   </div>
                   <div className="grid grid-cols-1 gap-3">
                     <div className="space-y-1">
-                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Phone</p>
+                      <FieldLabel as="p" hint="This is your login number, so it cannot be changed here." className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Phone</FieldLabel>
                       <input type="tel" value={formData.phone} readOnly title="Your login number can't be changed here" className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3.5 text-xs font-black text-slate-400 outline-none cursor-not-allowed" />
                     </div>
                     <div className="space-y-1">
-                      <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Email</p>
+                      <FieldLabel as="p" hint="Optional. We use it to send invoices and account updates." className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Email</FieldLabel>
                       <input type="email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3.5 text-xs font-black text-slate-900 outline-none" />
+                    </div>
+                    <div className="space-y-1">
+                      <FieldLabel as="p" hint="Optional." className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Gender</FieldLabel>
+                      <ThemedSelect
+  testId="gender-select"
+  ariaLabel="Gender"
+  value={formData.gender}
+  onChange={(gender) => setFormData({ ...formData, gender })}
+  options={GENDER_OPTIONS}
+  placeholder="Select gender"
+  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3.5 text-xs font-black text-slate-900 outline-none"
+/>
                     </div>
                   </div>
                 </div>
@@ -273,6 +270,13 @@ const UserProfilePage = () => {
                       <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Email Address</p>
                       <p className="text-[11px] font-black text-slate-950 ml-1 lowercase">{user.email || 'No email added'}</p>
                     </div>
+
+                    {user.gender && (
+                      <div className="space-y-1">
+                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Gender</p>
+                        <p className="text-[11px] font-black text-slate-950 ml-1" data-testid="gender-view">{user.gender}</p>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -353,21 +357,21 @@ const UserProfilePage = () => {
           </section>
         </div>
 
-        {/* LOGOUT ACTION */}
-        <div className="px-2">
+        {/* LOGOUT ACTION: always on screen, above the bottom navigation */}
+        <StickyCta>
           <button
-            onClick={() => { 
+            onClick={() => {
               useLocationStore.getState().clearLocation();
               localStorage.clear();
               navigate('/user/auth');
-              toast.success('Logged out successfully'); 
+              toast.success('Logged out successfully');
             }}
-            className="w-full py-4 bg-rose-50 border border-rose-100 rounded-[1.8rem] text-[10px] font-black text-rose-500 uppercase tracking-[0.2em] flex items-center justify-center gap-3 active:scale-95 transition-all"
+            className="w-full py-3.5 bg-rose-50 border border-rose-100 rounded-[1.8rem] text-[10px] font-black text-rose-500 uppercase tracking-[0.2em] flex items-center justify-center gap-3 active:scale-95 transition-all"
           >
             <span className="material-symbols-outlined text-lg">logout</span>
             Logout
           </button>
-        </div>
+        </StickyCta>
 
         {/* VERSION INFO */}
         <div className="text-center pb-6">

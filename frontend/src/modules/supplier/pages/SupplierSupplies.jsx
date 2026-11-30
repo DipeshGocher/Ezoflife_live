@@ -30,9 +30,9 @@ const SupplierSupplies = () => {
           onClick={() => navigate("/supplier/profile")}
           whileHover={{ scale: 1.05 }}
           className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden cursor-pointer border border-slate-200">
-          {user.avatar ? (
+          {(user.image || user.avatar) ? (
             <img
-              src={user.avatar}
+              src={user.image || user.avatar}
               alt="Profile"
               className="w-full h-full object-cover"
             />

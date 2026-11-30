@@ -3,19 +3,26 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { authApi } from '../../../lib/api';
+import ProfilePhoto from '../../../shared/components/ProfilePhoto';
+import FieldLabel, { RequiredLegend } from '../../../shared/components/FieldLabel';
+import StickyCta from '../../../shared/components/StickyCta';
+import { GENDER_OPTIONS } from '../../../lib/profilePhoto';
+import ThemedSelect from '../../../shared/components/ThemedSelect';
 
 const EditProfilePage = () => {
   const navigate = useNavigate();
   
-  const [profile, setProfile] = useState({ name: '', email: '', phone: '' });
+  const [profile, setProfile] = useState({ name: '', email: '', phone: '', gender: '' });
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('user') || '{}'));
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const stored = JSON.parse(localStorage.getItem('user') || '{}');
     setProfile({
-      name: user.displayName || '',
-      email: user.email || '',
-      phone: user.phone || ''
+      name: stored.displayName || '',
+      email: stored.email || '',
+      phone: stored.phone || '',
+      gender: stored.gender || ''
     });
   }, []);
 
@@ -42,12 +49,15 @@ const EditProfilePage = () => {
         return;
     }
 
+    if (!profile.name.trim()) { await appDialog.alert('Full name is required.'); return; }
+    if (profile.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email.trim())) { await appDialog.alert('Enter a valid email address.'); return; }
+
     try {
         setIsLoading(true);
         const updatedUser = await authApi.updateProfile(userId, {
-            displayName: profile.name,
-            email: profile.email,
-            phone: profile.phone
+            displayName: profile.name.trim(),
+            email: profile.email.trim(),
+            gender: profile.gender
         });
 
         // Update local storage
@@ -55,7 +65,9 @@ const EditProfilePage = () => {
             ...user,
             displayName: updatedUser.displayName,
             email: updatedUser.email,
-            phone: updatedUser.phone
+            phone: updatedUser.phone,
+            gender: updatedUser.gender,
+            image: updatedUser.image
         }));
 
         navigate('/user/profile');
@@ -98,21 +110,16 @@ const EditProfilePage = () => {
           <motion.div variants={itemVariants} className="bg-white rounded-[2.5rem] p-10 shadow-sm border border-outline-variant/10 space-y-8">
             {/* Avatar Section */}
             <div className="flex flex-col items-center gap-6 pb-4 border-b border-outline-variant/5">
-              <div className="relative group cursor-pointer">
-                <div className="w-24 h-24 rounded-3xl bg-primary/10 flex items-center justify-center overflow-hidden border-2 border-primary/20">
-                    <span className="material-symbols-outlined text-4xl text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>person</span>
-                </div>
-                <div className="absolute -bottom-2 -right-2 bg-primary text-white p-2 rounded-xl shadow-lg border-2 border-white">
-                  <span className="material-symbols-outlined text-sm">photo_camera</span>
-                </div>
-              </div>
-              <p className="text-[10px] font-black text-primary uppercase tracking-widest leading-none">Change Photo</p>
+              <ProfilePhoto user={user} onUpdated={(u) => setUser((prev) => ({ ...prev, ...u }))} sizeClass="w-24 h-24" roundedClass="rounded-3xl" />
+              <p className="text-[10px] font-black text-primary uppercase tracking-widest leading-none">Tap the pencil to change your photo</p>
             </div>
+
+            <RequiredLegend />
 
             {/* Form Fields */}
             <div className="space-y-6">
               <div className="group">
-                <label className="text-[10px] font-black text-on-surface-variant uppercase tracking-widest ml-4 mb-2 block opacity-40 group-focus-within:opacity-100 group-focus-within:text-primary transition-all">Full Name</label>
+                <FieldLabel className="text-[10px] font-black text-on-surface-variant uppercase tracking-widest ml-4 mb-2 block opacity-40 group-focus-within:opacity-100 group-focus-within:text-primary transition-all" required hint={"Your name as it should appear on orders and invoices."}>Full Name</FieldLabel>
                 <div className="relative">
                   <input 
                     type="text" 
@@ -125,7 +132,7 @@ const EditProfilePage = () => {
               </div>
 
               <div className="group">
-                <label className="text-[10px] font-black text-on-surface-variant uppercase tracking-widest ml-4 mb-2 block opacity-40 group-focus-within:opacity-100 group-focus-within:text-primary transition-all">Email Address</label>
+                <FieldLabel className="text-[10px] font-black text-on-surface-variant uppercase tracking-widest ml-4 mb-2 block opacity-40 group-focus-within:opacity-100 group-focus-within:text-primary transition-all" hint={"Optional. We use it to send invoices and account updates."}>Email Address</FieldLabel>
                 <div className="relative">
                   <input 
                     type="email" 
@@ -138,7 +145,20 @@ const EditProfilePage = () => {
               </div>
 
               <div className="group">
-                <label className="text-[10px] font-black text-on-surface-variant uppercase tracking-widest ml-4 mb-2 block opacity-40 group-focus-within:opacity-100 group-focus-within:text-primary transition-all">Phone Number</label>
+                <FieldLabel hint="Optional." className="text-[10px] font-black text-on-surface-variant uppercase tracking-widest ml-4 mb-2 block opacity-40">Gender</FieldLabel>
+                <ThemedSelect
+  testId="gender-select"
+  ariaLabel="Gender"
+  value={profile.gender}
+  onChange={(gender) => setProfile({ ...profile, gender })}
+  options={GENDER_OPTIONS}
+  placeholder="Select gender"
+  className="w-full bg-surface-container-low border-2 border-transparent rounded-2xl px-6 py-4 font-bold text-on-surface outline-none focus:border-primary/20 focus:bg-white transition-all shadow-inner"
+/>
+              </div>
+
+              <div className="group">
+                <FieldLabel className="text-[10px] font-black text-on-surface-variant uppercase tracking-widest ml-4 mb-2 block opacity-40 group-focus-within:opacity-100 group-focus-within:text-primary transition-all" hint={"This is your login number, so it cannot be changed here."}>Phone Number</FieldLabel>
                 <div className="relative flex items-center gap-3">
                   <div className="bg-surface-container-low px-4 py-4 rounded-2xl font-black text-primary border-2 border-transparent shadow-inner">
                     +91
@@ -146,27 +166,30 @@ const EditProfilePage = () => {
                   <input 
                     type="tel" 
                     value={profile.phone}
-                    onChange={(e) => setProfile({...profile, phone: e.target.value})}
-                    className="flex-1 bg-surface-container-low border-2 border-transparent rounded-2xl px-6 py-4 font-bold text-on-surface outline-none focus:border-primary/20 focus:bg-white transition-all shadow-inner"
+                    readOnly
+                    title="Your login number can't be changed here"
+                    className="flex-1 bg-surface-container-low border-2 border-transparent rounded-2xl px-6 py-4 font-bold text-on-surface/50 outline-none cursor-not-allowed shadow-inner"
                   />
                 </div>
               </div>
             </div>
           </motion.div>
 
-          <motion.button 
+          <StickyCta>
+            <motion.button 
             variants={itemVariants}
             type="submit"
             disabled={isLoading}
             whileHover={!isLoading ? { scale: 1.02 } : {}}
             whileTap={!isLoading ? { scale: 0.98 } : {}}
-            className={`w-full py-6 rounded-2xl text-on-primary font-headline font-black text-xl shadow-2xl uppercase tracking-widest flex items-center justify-center gap-3 transition-opacity ${
+            className={`w-full py-3.5 rounded-2xl text-on-primary font-headline font-black text-base shadow-2xl uppercase tracking-widest flex items-center justify-center gap-3 transition-opacity ${
                 isLoading ? 'opacity-70 bg-slate-400' : 'bg-primary-gradient shadow-primary/20'
             }`}
           >
             {isLoading ? 'Saving...' : 'Save Changes'}
             {!isLoading && <span className="material-symbols-outlined text-2xl">check</span>}
           </motion.button>
+          </StickyCta>
         </form>
       </main>
     </motion.div>

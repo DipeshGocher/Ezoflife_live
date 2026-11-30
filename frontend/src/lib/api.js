@@ -23,6 +23,77 @@ const getApiBaseUrl = () => {
 };
 
 export const BASE_URL = getApiBaseUrl();
+
+// The admin sidebar polls for its bubbles, which left the count standing for up to 15s after the admin had answered.
+// Anything the admin does to a ticket announces itself here so the sidebar refreshes straight away.
+export const ADMIN_COUNTS_CHANGED_EVENT = 'ezoflife:admin-counts-changed';
+const announceAdminCountsChanged = () => { try { window.dispatchEvent(new Event(ADMIN_COUNTS_CHANGED_EVENT)); } catch { /* not in a browser */ } };
+
+// ─── Login requests: timeout, one safe retry, and a "server is waking up" signal ──────────────────────────────
+// A free-tier server that has been idle can take 30-60s to wake. Without a timeout the spinner turns for ever, and
+// without any message nobody knows whether to wait. The auth pages listen for these events to show a clear notice.
+export const AUTH_SLOW_EVENT = 'ezoflife:auth-slow';
+export const AUTH_DONE_EVENT = 'ezoflife:auth-done';
+const AUTH_TIMEOUT_MS = 25000;
+const AUTH_SLOW_AFTER_MS = 4000;
+const AUTH_RETRY_DELAY_MS = 1200;
+const RETRYABLE_STATUS = new Set([502, 503, 504]);
+const emit = (name) => { try { window.dispatchEvent(new Event(name)); } catch { /* not in a browser */ } };
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const authPost = async (path, body, { retries = 0, timeoutMs = AUTH_TIMEOUT_MS } = {}) => {
+    const slowTimer = setTimeout(() => emit(AUTH_SLOW_EVENT), AUTH_SLOW_AFTER_MS);
+    try {
+        for (let attempt = 0; ; attempt += 1) {
+            const controller = new AbortController();
+            const abortTimer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const response = await fetch(`${BASE_URL}${path}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                    signal: controller.signal,
+                });
+                if (RETRYABLE_STATUS.has(response.status) && attempt < retries) {
+                    await sleep(AUTH_RETRY_DELAY_MS);
+                    continue;
+                }
+                // A proxy error page is HTML, not JSON: turn it into a readable message instead of a crash.
+                const data = await response.json().catch(() => null);
+                if (data) return data;
+                return { message: 'The server is starting up. Please try again in a few seconds.' };
+            } catch (error) {
+                const timedOut = error?.name === 'AbortError';
+                if (attempt < retries) {
+                    await sleep(AUTH_RETRY_DELAY_MS);
+                    continue;
+                }
+                console.error('API Error:', error);
+                if (timedOut) return { message: 'The server is taking too long to respond. Please try again.', timedOut: true };
+                throw error;
+            } finally {
+                clearTimeout(abortTimer);
+            }
+        }
+    } finally {
+        clearTimeout(slowTimer);
+        emit(AUTH_DONE_EVENT);
+    }
+};
+
+/**
+ * Wake the server (and its database connection) up in the background. Called when the app opens and when a login page
+ * is shown, so by the time the person has typed their number the first request is no longer the slow one.
+ */
+let lastWarmUp = 0;
+export const warmUpServer = () => {
+    const now = Date.now();
+    if (now - lastWarmUp < 60 * 1000) return;
+    lastWarmUp = now;
+    try {
+        originalFetch(`${BASE_URL}/health?deep=1`, { method: 'GET', cache: 'no-store' }).then((response) => response.text()).catch(() => {});
+    } catch { /* best effort */ }
+};
 export const UPLOADS_URL = BASE_URL.replace(/\/api$/, '') + '/uploads/';
 
 /** Is this request going to our own backend? */
@@ -382,36 +453,18 @@ export const supplierServiceZoneApi = {
 
 
 export const authApi = {
+    // Sending an OTP is safe to repeat (the newest code simply replaces the old one), so a dropped connection or a
+    // sleeping server is retried once, automatically, instead of leaving the spinner turning.
     requestOtp: async (phone, channel, mode, options = {}) => {
         // Mock Credentials Bypass
         if (phone === '9999999999') {
             return { message: 'OTP sent successfully', mock: true };
         }
-        try {
-            const response = await fetch(`${BASE_URL}/auth/request-otp`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone, channel, mode, ...options })
-            });
-            return await response.json();
-        } catch (error) {
-            console.error('API Error:', error);
-            throw error;
-        }
+        return authPost('/auth/request-otp', { phone, channel, mode, ...options }, { retries: 1 });
     },
-    verifyOtp: async (phone, otp) => {
-        try {
-            const response = await fetch(`${BASE_URL}/auth/verify-otp`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone, otp })
-            });
-            return await response.json();
-        } catch (error) {
-            console.error('API Error:', error);
-            throw error;
-        }
-    },
+    // Verifying is NOT retried automatically: if the first attempt got through, the code is already used up.
+    // A timeout gives a clear message and the person taps Verify again.
+    verifyOtp: async (phone, otp) => authPost('/auth/verify-otp', { phone, otp }, { retries: 0 }),
     registerVendor: async (vendorData) => {
         try {
             const response = await fetch(`${BASE_URL}/auth/register-vendor`, {
@@ -672,6 +725,15 @@ export const adApi = {
 
 
 export const b2bOrderApi = {
+    // Supplier refuses an order before dispatch. A reason is required and is shown to the vendor.
+    reject: async (id, reason) => {
+        const response = await fetch(`${BASE_URL}/b2b-orders/${id}/reject`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || 'Could not reject the order');
+        return result;
+    },
     placeOrder: async (data) => {
         try {
             const response = await fetch(`${BASE_URL}/b2b-orders/place`, {
@@ -775,6 +837,8 @@ export const b2bOrderApi = {
             throw error;
         }
     },
+    // Reopen the platform-fee payment for an order that is still waiting for it (abandoned checkout, or a repeat order).
+    getFeeCheckout: async (id) => readApiResponse(await fetch(`${BASE_URL}/b2b-orders/${id}/fee-checkout`)),
     verifyPlatformFeePayment: async (paymentData) => {
         try {
             const response = await fetch(`${BASE_URL}/b2b-orders/verify-platform-fee`, {
@@ -1605,7 +1669,36 @@ export const notificationApi = {
             console.error('Clear Notifications Error:', error);
             throw error;
         }
+    },
+    // Admin: really deliver a message (optionally with a promo code) to an audience.
+    broadcast: async ({ title, message, audience, kind, promoCode }) => {
+        const response = await fetch(`${BASE_URL}/notifications/broadcast`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, message, audience, kind, promoCode: promoCode || undefined })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || 'Failed to send broadcast');
+        return result;
     }
+};
+
+// Vendor: the live service catalogue, "provide this service" requests and their status.
+export const vendorServiceApi = {
+    getAvailable: async () => readApiResponse(await fetch(`${BASE_URL}/services/vendor/available`)),
+    getRequests: async () => readApiResponse(await fetch(`${BASE_URL}/services/vendor/requests`)),
+    request: async (serviceId) => readApiResponse(await fetch(`${BASE_URL}/services/vendor/request`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ serviceId })
+    }))
+};
+
+// Vendor: repeat ("recurring") supply orders: list, pause/resume/change how often, and cancel.
+export const recurringSupplyApi = {
+    list: async () => readApiResponse(await fetch(`${BASE_URL}/recurring-supply`)),
+    update: async (id, changes) => readApiResponse(await fetch(`${BASE_URL}/recurring-supply/${id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes)
+    })),
+    cancel: async (id) => readApiResponse(await fetch(`${BASE_URL}/recurring-supply/${id}`, { method: 'DELETE' }))
 };
 
 export const serviceApi = {
@@ -1749,6 +1842,8 @@ export const ticketApi = {
             throw error;
         }
     },
+    // Tickets where support has acted and the signed-in user has not (drives the notification bubbles).
+    getMyAwaiting: async () => readApiResponse(await fetch(`${BASE_URL}/tickets/my/awaiting`)),
     getTicketByOrder: async (orderId, role) => {
         try {
             const query = role ? `?role=${encodeURIComponent(role)}` : '';
@@ -1757,6 +1852,14 @@ export const ticketApi = {
         } catch (error) {
             console.error('Get Ticket By Order Error:', error);
             throw error;
+        }
+    },
+    // The customer opened this chat: its "new reply" dot settles until support writes again.
+    markSeen: async (ticketId) => {
+        try {
+            await fetch(`${BASE_URL}/tickets/${ticketId}/seen`, { method: 'POST' });
+        } catch (error) {
+            console.error('Mark ticket seen error:', error);
         }
     },
     getTicketDetails: async (ticketId) => {
@@ -1775,7 +1878,9 @@ export const ticketApi = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(messageData)
             });
-            return await readApiResponse(response);
+            const result = await readApiResponse(response);
+            announceAdminCountsChanged();
+            return result;
         } catch (error) {
             console.error('Send Message Error:', error);
             throw error;
@@ -1799,7 +1904,9 @@ export const ticketApi = {
                 headers: adminAuthHeaders(),
                 body: JSON.stringify({ status })
             });
-            return await readApiResponse(response);
+            const result = await readApiResponse(response);
+            announceAdminCountsChanged();
+            return result;
         } catch (error) {
             console.error('Update Ticket Status Error:', error);
             throw error;

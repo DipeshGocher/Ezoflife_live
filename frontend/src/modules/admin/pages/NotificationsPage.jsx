@@ -35,7 +35,9 @@ export default function NotificationsPage() {
     // Form state
     const [title, setTitle] = useState('');
     const [message, setMessage] = useState('');
-    const [targetAudience, setTargetAudience] = useState('All Customers');
+    const [targetAudience, setTargetAudience] = useState('customers');
+    const [promoCode, setPromoCode] = useState('');
+    const [lastSent, setLastSent] = useState(null);
 
     const typeConfig = {
         offers: { label: 'Special Offers', icon: Gift, color: 'text-emerald-500', bg: 'bg-emerald-50', border: 'border-emerald-100' },
@@ -55,7 +57,7 @@ export default function NotificationsPage() {
             setMessage('Friendly reminder: You have an outstanding payment for Order #XXXX. Please complete it to avoid service delays.');
         } else {
             setTitle('EXCLUSIVE OFFER FOR YOU');
-            setMessage('Get flat 20% OFF on your next dry cleaning order! Use code: FRESH20');
+            setMessage('Get a special discount on your next dry cleaning order! Tap the promo code to copy it, then apply it in your cart.');
         }
     }, [activeType]);
 
@@ -84,17 +86,22 @@ export default function NotificationsPage() {
 
     const handleSend = async (e) => {
         e.preventDefault();
-        if (!title || !message) return;
+        if (!title.trim() || !message.trim()) return;
         
         try {
             setIsSending(true);
-            // Integration note: Here we would call the actual push notification service
-            // For now we simulate success
-            await new Promise(resolve => setTimeout(resolve, 1500));
-            toast.success(`${currentConfig.label} broadcasted successfully!`);
+            const result = await notificationApi.broadcast({
+                title: title.trim(),
+                message: message.trim(),
+                audience: targetAudience,
+                kind: activeType,
+                promoCode: activeType === 'offers' ? promoCode.trim() : ''
+            });
+            setLastSent(result.sent);
+            toast.success(`${currentConfig.label} sent to ${result.sent} user${result.sent === 1 ? '' : 's'}!`);
             fetchNotifications();
         } catch (err) {
-            toast.error('Failed to send notification');
+            toast.error(err.message || 'Failed to send notification');
         } finally {
             setIsSending(false);
         }
@@ -131,9 +138,10 @@ export default function NotificationsPage() {
                                     onChange={(e) => setTargetAudience(e.target.value)}
                                     className="bg-transparent text-[10px] font-black uppercase tracking-widest text-slate-600 outline-none cursor-pointer"
                                 >
-                                    <option>All Customers</option>
-                                    <option>Active Vendors</option>
-                                    <option>Premium Members</option>
+                                    <option value="customers">All Customers</option>
+                                    <option value="vendors">All Vendors</option>
+                                    <option value="suppliers">All Suppliers</option>
+                                    <option value="all">Everyone</option>
                                 </select>
                             </div>
                         </div>
@@ -149,12 +157,30 @@ export default function NotificationsPage() {
                                 />
                             </div>
 
+                            {activeType === 'offers' && (
+                                <div className="space-y-3">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block ml-1">Promo Code (optional)</label>
+                                    <input
+                                        value={promoCode}
+                                        onChange={(e) => setPromoCode(e.target.value.toUpperCase().replace(/\s/g, ''))}
+                                        placeholder="e.g. FRESH20"
+                                        maxLength={20}
+                                        spellCheck={false}
+                                        className="w-full px-6 py-5 bg-slate-50 border border-slate-100 rounded-sm text-sm font-black tracking-widest text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none"
+                                    />
+                                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest px-1">
+                                        Must already exist and be active under Promotions. Customers see it as a tap-to-copy code.
+                                    </p>
+                                </div>
+                            )}
+
                             <div className="space-y-3">
                                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block ml-1">Push Message Body</label>
                                 <textarea 
                                     value={message}
                                     onChange={(e) => setMessage(e.target.value)}
                                     rows={5}
+                                    maxLength={200}
                                     placeholder="Enter notification content..."
                                     className="w-full px-6 py-5 bg-slate-50 border border-slate-100 rounded-sm text-sm font-bold text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none resize-none"
                                 />
@@ -222,12 +248,12 @@ export default function NotificationsPage() {
                                 </p>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="p-4 bg-white/5 border border-white/10 rounded-sm">
-                                        <p className="text-xs font-black text-white">12.4K</p>
-                                        <p className="text-[8px] font-black text-white/20 uppercase tracking-widest mt-1">Recipients</p>
+                                        <p className="text-xs font-black text-white">{lastSent === null ? '—' : lastSent}</p>
+                                        <p className="text-[8px] font-black text-white/20 uppercase tracking-widest mt-1">Last Broadcast Recipients</p>
                                     </div>
                                     <div className="p-4 bg-white/5 border border-white/10 rounded-sm">
-                                        <p className="text-xs font-black text-white">~4s</p>
-                                        <p className="text-[8px] font-black text-white/20 uppercase tracking-widest mt-1">Latency</p>
+                                        <p className="text-xs font-black text-white">{promoCode || '—'}</p>
+                                        <p className="text-[8px] font-black text-white/20 uppercase tracking-widest mt-1">Attached Promo Code</p>
                                     </div>
                                 </div>
                             </div>

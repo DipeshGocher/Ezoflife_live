@@ -1,4 +1,5 @@
 import { appDialog } from '../../../shared/stores/appDialogStore';
+import FieldLabel from '../../../shared/components/FieldLabel';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -349,7 +350,7 @@ const JobManagerPage = () => {
                             <form onSubmit={handleCreate} className="space-y-6">
                                 <div className="space-y-4">
                                     <div>
-                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4 mb-2 block">Position Title</label>
+                                        <FieldLabel className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4 mb-2 block" required>Position Title</FieldLabel>
                                         <input 
                                             required
                                             value={form.title}
@@ -360,7 +361,7 @@ const JobManagerPage = () => {
                                     </div>
 
                                     <div>
-                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4 mb-2 block">Description</label>
+                                        <FieldLabel className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4 mb-2 block" required>Description</FieldLabel>
                                         <textarea 
                                             required
                                             value={form.description}
@@ -396,7 +397,7 @@ const JobManagerPage = () => {
                                     </div>
 
                                     <div>
-                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4 mb-2 block">Location</label>
+                                        <FieldLabel className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4 mb-2 block" required>Location</FieldLabel>
                                         <input 
                                             required
                                             value={form.location}

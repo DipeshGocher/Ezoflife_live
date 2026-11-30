@@ -5,10 +5,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import VendorHeader from "../components/VendorHeader";
 import { ArrowUpRight, Clock3, Headset, Timer } from "lucide-react";
 import { orderApi, authApi, vendorPaymentApi } from "../../../lib/api";
+import { formatDuration, minutesBetween } from "../../../lib/duration";
 import useNotificationStore from "../../../shared/stores/notificationStore";
 import socket, { subscribeSocketRooms } from "../../../lib/socket";
 import { requestForToken } from "../../../lib/firebase";
 import InvoicePreview from "../components/InvoicePreview";
+import NotificationBubble from "../../../shared/components/NotificationBubble";
+import { useSupportBadges, countBubbles } from "../../../shared/stores/supportBadgeStore";
+import { useOrderActivity } from "../utils/orderActivity";
 
 const IncomingTimer = ({ duration, onExpire }) => {
   const [timeLeft, setTimeLeft] = useState(duration);
@@ -46,7 +50,9 @@ const PoolOrderCard = ({ order, onAccept, acceptingId }) => {
       initial={{ opacity: 0, scale: 0.9, y: 20 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.9, x: -100 }}
-      className="w-[340px] bg-white text-slate-900 rounded-[2rem] p-4 border border-slate-200 shadow-sm shrink-0 flex flex-col gap-3">
+      className="relative w-[340px] bg-white text-slate-900 rounded-[2rem] p-4 border border-slate-200 shadow-sm shrink-0 flex flex-col gap-3">
+      {/* Waiting for the vendor's decision: it goes as soon as the order is accepted or rejected. */}
+      <NotificationBubble dot count={1} tone="activity" label="new order waiting for your decision" className="!-top-2 !-right-2" />
       {/* Row 1: Accept Button (Left) | Order ID (Right) */}
       <div className="flex justify-between items-center">
         <button
@@ -288,6 +294,8 @@ const isUpcomingPickup = (dateStr, timeStr) => {
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  // Orders on which support has replied and the vendor has not yet acted (see supportBadgeStore).
+  const { orderIds: supportOrderIds } = useSupportBadges();
   const location = useLocation();
   const [activeTab, setActiveTab] = useState(
     location.state?.initialTab || "Available",
@@ -441,6 +449,21 @@ const Dashboard = () => {
       Ready: allOrders.filter((o) => ["DELIVERED"].includes(o.status)),
     };
   }, [allOrders]);
+
+  // Order-activity bubbles: new orders to accept, accepted orders not opened yet, orders that just finished.
+  const {
+    availableCount, progressUnseen, progressCount, completedCount, markProgressSeen, markCompletedSeen,
+  } = useOrderActivity(vendorId, {
+    available: poolOrders,
+    inProgress: categorizedOrders["In Progress"],
+    completed: categorizedOrders["Ready"],
+    ready: !loading,
+  });
+
+  // Being on the Completed section means the vendor has seen what finished.
+  useEffect(() => {
+    if (activeTab === "Completed" && completedCount > 0) markCompletedSeen();
+  }, [activeTab, completedCount, markCompletedSeen]);
 
   const displayCompletedOrders = useMemo(() => {
     let list = categorizedOrders["Ready"] || [];
@@ -744,11 +767,18 @@ const Dashboard = () => {
         <section className="space-y-2">
           <div className="flex flex-col gap-2">
             <div className="flex bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-inner w-full">
-              {["Available", "In Progress", "Completed"].map((tab) => (
+              {["Available", "In Progress", "Completed"].map((tab) => {
+                // Available holds orders nobody has accepted yet, so it can never carry a support reply.
+                const tabBubble = tab === "In Progress"
+                  ? countBubbles(categorizedOrders["In Progress"], supportOrderIds)
+                  : tab === "Completed"
+                    ? countBubbles(categorizedOrders["Ready"], supportOrderIds)
+                    : 0;
+                return (
                 <button
                   key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={`flex-1 py-3 px-1 rounded-[1.1rem] text-[9px] font-black uppercase tracking-tight transition-all flex items-center justify-center gap-1.5 ${activeTab === tab ? "bg-white text-primary shadow-lg scale-[1.02]" : "text-slate-400"}`}>
+                  onClick={() => { setActiveTab(tab); if (tab === "Completed") markCompletedSeen(); }}
+                  className={`relative flex-1 py-3 px-1 rounded-[1.1rem] text-[9px] font-black uppercase tracking-tight transition-all flex items-center justify-center gap-1.5 ${activeTab === tab ? "bg-white text-primary shadow-lg scale-[1.02]" : "text-slate-400"}`}>
                   <span className="whitespace-nowrap">{tab}</span>
                   <span
                     className={`w-4 h-4 rounded-md flex items-center justify-center text-[7px] font-black tabular-nums transition-colors ${activeTab === tab ? "bg-primary text-white" : "bg-slate-200 text-slate-400"}`}>
@@ -758,8 +788,17 @@ const Dashboard = () => {
                         ? displayCompletedOrders.length
                         : (categorizedOrders[tab] || []).length}
                   </span>
+                  <NotificationBubble count={tabBubble} corner="left" />
+                  <NotificationBubble
+                    dot
+                    tone="activity"
+                    count={tab === "Available" ? availableCount : tab === "In Progress" ? progressCount : completedCount}
+                    label={tab === "Available" ? "new order waiting for your decision" : tab === "In Progress" ? "order you have not opened yet" : "newly completed order"}
+                    labelPlural={tab === "Available" ? "new orders waiting for your decision" : tab === "In Progress" ? "orders you have not opened yet" : "newly completed orders"}
+                  />
                 </button>
-              ))}
+                );
+              })}
             </div>
 
             <div className="space-y-4">
@@ -915,6 +954,16 @@ const Dashboard = () => {
                               <span className="bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-black tracking-wide">
                                 {order.orderId?.startsWith("#") ? order.orderId : `#${order.orderId}`}
                               </span>
+                              {supportOrderIds.has(String(order._id)) && (
+                                <button
+                                  type="button"
+                                  data-testid="order-support-bubble"
+                                  onClick={() => navigate(`/vendor/order-chat/${order._id}`)}
+                                  className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-600 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide">
+                                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" aria-hidden="true" />
+                                  Support replied
+                                </button>
+                              )}
                               <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-600">
                                 {getFriendlyStatus(order.status)}
                               </span>
@@ -939,8 +988,7 @@ const Dashboard = () => {
                                   <span>{(() => {
                                     const end = ["DELIVERED", "READY_FOR_DISPATCH"].includes(order.status)
                                       ? new Date(order.updatedAt) : new Date();
-                                    const minutes = Math.max(0, Math.floor((end - new Date(order.createdAt)) / 60000));
-                                    return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+                                    return formatDuration(minutesBetween(order.createdAt, end));
                                   })()}</span>
                                 </div>
                               </div>
@@ -1036,15 +1084,17 @@ const Dashboard = () => {
                                   <button
                                     type="button"
                                     onClick={() => navigate(`/vendor/order-chat/${order._id}`)}
-                                    className="h-11 w-11 flex shrink-0 items-center justify-center bg-rose-50 text-rose-600 rounded-xl hover:bg-rose-100 transition-colors border border-rose-100"
-                                    aria-label="Contact support"
+                                    className="relative h-11 w-11 flex shrink-0 items-center justify-center bg-rose-50 text-rose-600 rounded-xl hover:bg-rose-100 transition-colors border border-rose-100"
+                                    aria-label={supportOrderIds.has(String(order._id)) ? "Contact support (support replied)" : "Contact support"}
                                     title="Report issue / Chat support">
                                     <Headset size={19} aria-hidden="true" />
+                                    <NotificationBubble count={supportOrderIds.has(String(order._id)) ? 1 : 0} />
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => navigate(`/vendor/order/${order._id}`)}
-                                    className="min-h-11 flex items-center justify-center gap-2 px-4 py-3 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors">
+                                    onClick={() => { markProgressSeen(order._id); navigate(`/vendor/order/${order._id}`); }}
+                                    className="relative min-h-11 flex items-center justify-center gap-2 px-4 py-3 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors">
+                                    <NotificationBubble dot count={progressUnseen.has(String(order._id)) ? 1 : 0} tone="activity" label="order you have not opened yet" />
                                     View order
                                     <ArrowUpRight size={16} aria-hidden="true" />
                                   </button>

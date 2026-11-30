@@ -822,6 +822,7 @@ export const updateUserProfile = async (req, res) => {
             else if (IGNORED_PROFILE_FIELDS.has(key) || sameProfileValue(key, currentProfile[key], value)) continue;
             else return res.status(403).json({ message: 'Profile contains protected or unsupported fields.' });
         }
+        if (updates.gender !== undefined && !['', 'Male', 'Female'].includes(updates.gender)) return res.status(400).json({ message: 'Gender must be Male or Female.' });
         const unsafeKeys = value => value && typeof value === 'object' && Object.entries(value).some(([key, child]) => key.includes('.') || key.startsWith('$') || ['__proto__', 'constructor', 'prototype'].includes(key) || unsafeKeys(child));
         if (unsafeKeys(updates)) return res.status(400).json({ message: 'Invalid profile field.' });
         if (updates.status !== undefined && !['approved', 'rejected'].includes(updates.status)) return res.status(400).json({ message: 'Use the approval workflow for onboarding status changes.' });

@@ -317,3 +317,10 @@ html {
         border: 1px solid var(--color-slate-100);
     }
 }
+
+/* Navigation stays reachable from modals / full-screen sheets: when a bottom navigation bar is on the
+   page, overlays stop above it instead of covering it. Opt out with data-fullscreen (ads, system dialogs). */
+:root { --bottom-nav-h: 4rem; }
+body:has([data-bottom-navigation]) .fixed.inset-0:not([data-fullscreen]) {
+  bottom: var(--bottom-nav-h);
+}

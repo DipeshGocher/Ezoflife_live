@@ -43,10 +43,10 @@ it('shows one clear details action, support, status and the correctly labelled e
   expect(screen.queryByText('Time for Delivery')).not.toBeInTheDocument();
   expect(screen.getByText('Order total')).toBeInTheDocument();
   expect(screen.getByText('₹82.60')).toBeInTheDocument();
-  expect(screen.getAllByRole('button', { name: 'View order' })).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: /View order/ })).toHaveLength(1);
   expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Contact support' }));
   expect(screen.getByTestId('path')).toHaveTextContent('/vendor/order-chat/order-13');
-  fireEvent.click(screen.getByRole('button', { name: 'View order' }));
+  fireEvent.click(screen.getByRole('button', { name: /View order/ }));
   expect(screen.getByTestId('path')).toHaveTextContent('/vendor/order/order-13');
 });

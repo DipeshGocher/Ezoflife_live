@@ -109,7 +109,7 @@ export class MetaCloudApiProvider extends WhatsAppProvider {
                     }
                 },
                 {
-                    timeout: 15000,
+                    timeout: 10000,
                     headers: {
                         Authorization: `Bearer ${this.accessToken}`,
                         'Content-Type': 'application/json'

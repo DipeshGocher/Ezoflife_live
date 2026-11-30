@@ -7,6 +7,7 @@ import { b2bOrderApi, authApi } from '../../../lib/api';
 import toast from 'react-hot-toast';
 import useNotificationStore from '../../../shared/stores/notificationStore';
 import SupplierOrderDetailsModal from '../components/SupplierOrderDetailsModal';
+import RejectOrderDialog from '../components/RejectOrderDialog';
 
 const SupplierDashboard = () => {
     const navigate = useNavigate();
@@ -14,6 +15,7 @@ const SupplierDashboard = () => {
     const [orders, setOrders] = useState([]);
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [showModal, setShowModal] = useState(false);
+    const [rejectTarget, setRejectTarget] = useState(null);
     const [loading, setLoading] = useState(true);
     const [updatingOrderId, setUpdatingOrderId] = useState(null);
     const [expandedOrderId, setExpandedOrderId] = useState(null);
@@ -92,6 +94,15 @@ const SupplierDashboard = () => {
         } finally {
             setUpdatingOrderId(null);
         }
+    };
+
+    // The supplier refuses an order. The reason is required and is shown to the vendor.
+    const handleReject = async (reason) => {
+        await b2bOrderApi.reject(rejectTarget._id, reason);
+        toast.success('Order rejected. The vendor has been told.');
+        setRejectTarget(null);
+        setShowModal(false);
+        fetchOrders();
     };
 
     const handleUpdateDeliveryDate = async () => {
@@ -362,8 +373,8 @@ const SupplierDashboard = () => {
                     whileHover={{ scale: 1.05 }}
                     className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden cursor-pointer border border-slate-200"
                 >
-                    {user.avatar ? (
-                        <img src={user.avatar} alt="Profile" className="w-full h-full object-cover" />
+                    {(user.image || user.avatar) ? (
+                        <img src={user.image || user.avatar} alt="Profile" className="w-full h-full object-cover" />
                     ) : (
                         <span className="material-symbols-outlined text-slate-500 text-[20px]">person</span>
                     )}
@@ -579,6 +590,14 @@ const SupplierDashboard = () => {
                                                         ) : (
                                                             'ACCEPT'
                                                         )}
+                                                    </button>
+                                                    <button
+                                                        data-testid="reject-order-card"
+                                                        onClick={() => setRejectTarget(order)}
+                                                        disabled={updatingOrderId === order._id}
+                                                        className="px-5 py-2.5 rounded-full font-black text-[10px] uppercase tracking-widest border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 transition-all active:scale-95 disabled:opacity-50"
+                                                    >
+                                                        REJECT
                                                     </button>
                                                 </div>
                                                 <div className="flex items-center gap-2">
@@ -805,7 +824,11 @@ const SupplierDashboard = () => {
                         setShowModal(false);
                     }
                     : null}
+                onReject={selectedOrder && ['SUBMITTED', 'Confirmed', 'ACCEPTED', 'Accepted'].includes(selectedOrder.status)
+                    ? () => setRejectTarget(selectedOrder)
+                    : null}
             />
+            <RejectOrderDialog order={rejectTarget} onConfirm={handleReject} onClose={() => setRejectTarget(null)} />
 
             {/* Delivery Date Change Modal */}
             <AnimatePresence>

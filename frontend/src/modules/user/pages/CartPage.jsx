@@ -6,13 +6,17 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { MASTER_SERVICES } from '../../../shared/data/sharedData';
 import { BASE_URL, orderApi, serviceApi, authApi, promotionApi, masterServiceApi, mediaApi, geofenceApi } from '../../../lib/api';
 import { shippingConfigApi } from '../../../lib/shippingApi';
+import { hasLocation, NO_LOCATION } from '../../../lib/addressUtils';
+import {
+  normalMinDropoffDaysFromConfigs, expressRulesFromConfigs, planCartDropoff, isDropoffAllowed, isoFromDate,
+  DEFAULT_NORMAL_MIN_DROPOFF_DAYS, DROPOFF_TIME_SLOTS,
+} from '../../../lib/dropoff';
 import { useLocationStore } from '../../../shared/stores/locationStore';
 import toast from 'react-hot-toast';
 
 import { Autocomplete } from '@react-google-maps/api';
 
 const mapContainerStyle = { width: '100%', height: '400px' };
-const defaultCenter = { lat: 22.7196, lng: 75.8577 }; // Indore as default
 
 const CartPage = () => {
   const navigate = useNavigate();
@@ -79,7 +83,8 @@ const CartPage = () => {
   }, [services, quantities]);
 
   // Combined Address/Map States
-  const [mapLocation, setMapLocation] = useState(defaultCenter);
+  // Starts empty: the customer's real location is filled in from their address, never a guessed city.
+  const [mapLocation, setMapLocation] = useState(null);
   const [mapAddress, setMapAddress] = useState('');
   const [promosLoading, setPromosLoading] = useState(false);
 
@@ -240,6 +245,9 @@ const CartPage = () => {
   const [platformMultiplier, setPlatformMultiplier] = useState(1);
   const [gstPercent, setGstPercent] = useState(18);
   const [normalLogisticsConfig, setNormalLogisticsConfig] = useState(0);
+  // Admin-controlled drop-off rules: normal delivery's minimum days and the express rules per service type.
+  const [normalDropoffDays, setNormalDropoffDays] = useState(DEFAULT_NORMAL_MIN_DROPOFF_DAYS);
+  const [expressRules, setExpressRules] = useState([]);
   
   useEffect(() => {
     const fetchConfig = async () => {
@@ -253,6 +261,8 @@ const CartPage = () => {
             if (gst) setGstPercent(Number(gst.value));
             const normalFee = configs.find(c => c.key === 'normal_logistics_fee');
             if (normalFee) setNormalLogisticsConfig(Number(normalFee.value));
+            setNormalDropoffDays(normalMinDropoffDaysFromConfigs(configs));
+            setExpressRules(expressRulesFromConfigs(configs));
         } catch (err) {
             console.error('Error fetching delivery config:', err);
         }
@@ -292,7 +302,7 @@ const CartPage = () => {
   const availableDates = useMemo(() => {
     const dates = [];
     const now = new Date();
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 40; i++) {
       const d = new Date(now);
       d.setDate(now.getDate() + i);
       let dayLabel = d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
@@ -390,20 +400,37 @@ const CartPage = () => {
     }
   }, []);
 
-  const maxServiceTime = useMemo(() => {
-    if (cartItems.length === 0) return 1;
-    return cartItems.reduce((max, item) => Math.max(max, item.completionTime || 1), 1);
-  }, [cartItems]);
+  const isoOfSlotDate = useCallback((dateStr) => {
+    const datePart = String(dateStr || '').split(', ').pop();
+    const found = availableDates.find(d => d.date === datePart);
+    return found ? isoFromDate(found.raw) : '';
+  }, [availableDates]);
+
+  // The earliest drop-off the rules allow for this order (normal: the admin's minimum days; express: the admin's rules per service).
+  const dropPlan = useMemo(() => planCartDropoff({
+    isExpress,
+    pickupDate: isoOfSlotDate(selectedPickup),
+    pickupTime,
+    services: cartItems.map(item => ({ ...item, completionTime: item.completionTime })),
+    normalDays: normalDropoffDays,
+    rules: expressRules,
+  }), [isExpress, isoOfSlotDate, selectedPickup, pickupTime, cartItems, normalDropoffDays, expressRules]);
+
+  const expressBlocked = isExpress && dropPlan?.blocked?.length ? [...new Set(dropPlan.blocked)] : [];
 
   useEffect(() => {
-    // When selectedPickup or maxServiceTime changes, update selectedDelivery
-    const pickupIndex = availableDates.findIndex(d => `${d.day}, ${d.date}` === selectedPickup);
-    if (pickupIndex !== -1) {
-      const deliveryIndex = Math.min(pickupIndex + maxServiceTime, availableDates.length - 1);
-      const deliveryD = availableDates[deliveryIndex];
-      setSelectedDelivery(`${deliveryD.day}, ${deliveryD.date}`);
-    }
-  }, [selectedPickup, maxServiceTime, availableDates]);
+    // Keep the drop-off chosen on the home page while it is allowed. If the rules say it is too early (a longer
+    // service, or the admin changed the rules), move it to the earliest allowed slot.
+    if (!dropPlan) return;
+    if (selectedDelivery && deliveryTime && isDropoffAllowed(dropPlan.earliest, isoOfSlotDate(selectedDelivery), deliveryTime)) return;
+    const lastSlot = DROPOFF_TIME_SLOTS[DROPOFF_TIME_SLOTS.length - 1];
+    const day = availableDates.find(d => isDropoffAllowed(dropPlan.earliest, isoFromDate(d.raw), lastSlot));
+    if (!day) return;
+    const dayIso = isoFromDate(day.raw);
+    const first = DROPOFF_TIME_SLOTS.find(slot => isDropoffAllowed(dropPlan.earliest, dayIso, slot));
+    setSelectedDelivery(`${day.day}, ${day.date}`);
+    if (first) setDeliveryTime(first);
+  }, [dropPlan, availableDates, isoOfSlotDate, selectedDelivery, deliveryTime]);
 
   useEffect(() => {
     const syncAddresses = async () => {
@@ -422,7 +449,7 @@ const CartPage = () => {
             id: 'current_set', 
             type: 'Current Selection', 
             address: detectedAddr, 
-            location: detectedCoords || defaultCenter 
+            location: detectedCoords || NO_LOCATION 
           });
       }
 
@@ -434,7 +461,7 @@ const CartPage = () => {
               id: 'profile', 
               type: 'Profile Home', 
               address: profile.address, 
-              location: profile.location || defaultCenter 
+              location: profile.location || NO_LOCATION 
             };
             if (!initialAddresses.some(a => a.address === profile.address)) {
               initialAddresses.push(profileAddr);
@@ -653,6 +680,18 @@ const CartPage = () => {
       const userId = userData._id || userData.id; 
       if (!userId) return await appDialog.alert('Please login');
 
+      if (expressBlocked.length > 0) {
+        toast.error(`Express delivery is not available for ${expressBlocked.join(', ')}. Go back and choose Normal delivery.`);
+        return;
+      }
+
+      // Never guess where the customer is: without a real map location the order would be priced and picked up
+      // in the wrong place. Ask for an address that has one.
+      if (!hasLocation(selectedPickupAddress?.location) || (!isSameAddress && !hasLocation(selectedDropAddress?.location))) {
+        toast.error('Please choose an address with a map location (Addresses → pin it on the map) before placing the order.');
+        return;
+      }
+
       // Enforce photo presence validation
       for (const item of cartItems) {
         const itemId = item._id || item.id;
@@ -694,8 +733,10 @@ const CartPage = () => {
                 const itemId = item._id || item.id;
                 return { serviceId: itemId, quantity: quantities[itemId] };
               }),
-              pickupLocation: selectedPickupAddress?.location || defaultCenter,
+              pickupLocation: selectedPickupAddress?.location || NO_LOCATION,
               deliveryMode: isExpress ? 'Express' : 'Normal',
+              pickupSlot: { date: selectedPickup, time: pickupTime, isoDate: isoOfSlotDate(selectedPickup) },
+              deliverySlot: { date: selectedDelivery, time: deliveryTime, isoDate: isoOfSlotDate(selectedDelivery) },
               selectedTier,
               promoApplied: isPromoApplied ? appliedPromoData?._id : null,
               useWallet
@@ -778,12 +819,12 @@ const CartPage = () => {
             photos: itemPhotos[itemId] || []
           };
         }),
-        pickupSlot: { date: selectedPickup, time: pickupTime },
-        deliverySlot: { date: selectedDelivery, time: deliveryTime },
+        pickupSlot: { date: selectedPickup, time: pickupTime, isoDate: isoOfSlotDate(selectedPickup) },
+        deliverySlot: { date: selectedDelivery, time: deliveryTime, isoDate: isoOfSlotDate(selectedDelivery) },
         pickupAddress: selectedPickupAddress?.address || '',
-        pickupLocation: selectedPickupAddress?.location || defaultCenter,
+        pickupLocation: selectedPickupAddress?.location || NO_LOCATION,
         dropAddress: isSameAddress ? (selectedPickupAddress?.address || '') : (selectedDropAddress?.address || ''),
-        dropLocation: isSameAddress ? (selectedPickupAddress?.location || defaultCenter) : (selectedDropAddress?.location || defaultCenter),
+        dropLocation: isSameAddress ? (selectedPickupAddress?.location || NO_LOCATION) : (selectedDropAddress?.location || NO_LOCATION),
         totalAmount: finalTotal,
         paymentMethod: amountToPay === 0 ? 'Wallet' : method,
         useWallet: useWallet,
@@ -1138,7 +1179,7 @@ const CartPage = () => {
                       <span className="text-[7px] font-black text-white/40 uppercase px-1 py-0.5 bg-white/5 rounded border border-white/5 shrink-0">
                         {selectedPickupAddress?.type || 'NA'}
                       </span>
-                      <p className="text-[9px] font-black text-white uppercase">{pickupTime}</p>
+                      <p className="text-[9px] font-black text-white uppercase" data-testid="cart-pickup-slot">{selectedPickup} · {pickupTime}</p>
                     </div>
                   </div>
                 </div>
@@ -1152,8 +1193,13 @@ const CartPage = () => {
                       <span className="text-[7px] font-black text-white/40 uppercase px-1 py-0.5 bg-white/5 rounded border border-white/5 shrink-0">
                         {(isSameAddress ? selectedPickupAddress?.type : selectedDropAddress?.type) || 'NA'}
                       </span>
-                      <p className="text-[9px] font-black text-white uppercase">{deliveryTime}</p>
+                      <p className="text-[9px] font-black text-white uppercase" data-testid="cart-drop-slot">{selectedDelivery} · {deliveryTime}</p>
                     </div>
+                    {expressBlocked.length > 0 && (
+                      <p role="alert" data-testid="cart-express-unavailable" className="mt-1.5 text-[9px] font-bold text-rose-300 whitespace-normal leading-snug">
+                        Express delivery is not available for {expressBlocked.join(', ')}. Go back and choose Normal delivery.
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

@@ -218,6 +218,16 @@ const AuthPage = () => {
                           )}
                         </p>
                       )}
+                      {apiError && isLogin && apiError !== 'Your number is not registered' && (
+                        <button
+                          type="button"
+                          data-testid="retry-otp"
+                          onClick={() => { setApiError(''); setLastRequestedPhone(''); }}
+                          className="mx-auto mt-2 block text-[10px] font-black uppercase tracking-widest text-primary underline"
+                        >
+                          Try again
+                        </button>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -263,7 +273,17 @@ const AuthPage = () => {
                       {/* Button removed per user request for automatic flow */}
                       
                       {apiError && !isLogin && (
-                        <p className="text-[10px] text-error font-black text-center mt-4 animate-pulse">{apiError}</p>
+                        <>
+                          <p className="text-[10px] text-error font-black text-center mt-4 animate-pulse">{apiError}</p>
+                          <button
+                            type="button"
+                            data-testid="retry-otp"
+                            onClick={() => { setApiError(''); setLastRequestedPhone(''); }}
+                            className="mx-auto mt-2 block text-[10px] font-black uppercase tracking-widest text-primary underline"
+                          >
+                            Try again
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>

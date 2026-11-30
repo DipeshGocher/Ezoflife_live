@@ -1,3 +1,4 @@
+import { EXPRESS_RULES_CONFIG_KEY, validateExpressRules } from '../../../shared/dropoffRules.mjs';
 import mongoose from 'mongoose';
 import { withVendorRatings } from '../services/vendorRatings.js';
 import { createAdminReportScope } from '../utils/adminReportScope.js';
@@ -1198,46 +1199,14 @@ export const updateVendorServiceStatus = async (req, res) => {
         });
         
         if (customService) {
-            customService.approvalStatus = status === 'approved' ? 'Approved' : 'Rejected';
-            customService.status = status === 'approved' ? 'Active' : 'Suspended';
-            if (status === 'rejected') customService.rejectionReason = message;
-            await customService.save();
+            // A service the vendor invented: an approval also adds it to the shared catalogue for every vendor.
+            const { decideCustomService } = await import('../services/serviceCatalog.js');
+            await decideCustomService(customService, { approved: status === 'approved', message });
         } else {
-            // 2. Check Master Services (User Collection shopDetails)
-            let serviceFound = false;
-            vendor.shopDetails.services = vendor.shopDetails.services.map(service => {
-                if (service.id === serviceId) {
-                    serviceFound = true;
-                    service.status = status;
-                    if (status === 'rejected') {
-                        service.rejectionReason = message || 'Criteria not met';
-                    } else {
-                        service.rejectionReason = '';
-                    }
-                }
-                return service;
-            });
-
-            if (!serviceFound) return res.status(404).json({ message: 'Service not found in vendor profile' });
-            vendor.markModified('shopDetails.services');
-            await vendor.save();
-        }
-
-        // Trigger notification to vendor
-        if (status === 'rejected') {
-             try {
-                const Notification = (await import('../models/Notification.js')).default;
-                await new Notification({
-                    recipient: vendorId,
-                    role: 'vendor',
-                    title: 'Service Rejected',
-                    message: `Your service update was rejected: ${message || 'Criteria not met'}`,
-                    type: 'order_placed' // Fallback to a valid enum type
-                }).save();
-                console.log(`✅ [NOTIF] Rejection sent to vendor ${vendorId}`);
-             } catch (notifErr) {
-                 console.error('Failed to send rejection notification:', notifErr.message);
-             }
+            // A catalogue service the vendor asked to provide.
+            const { decideCatalogRequest } = await import('../services/serviceCatalog.js');
+            const entry = await decideCatalogRequest(vendor, serviceId, { approved: status === 'approved', message });
+            if (!entry) return res.status(404).json({ message: 'Service not found in vendor profile' });
         }
 
         res.status(200).json({ message: `Service ${status} successfully`, vendor });
@@ -1261,6 +1230,8 @@ export const getSystemConfig = async (req, res) => {
             { key: 'spinzyt_gstin', value: '' },
             { key: 'gst_percent', value: 18, description: 'GST Percentage' },
             { key: 'normal_logistics_fee', value: 50, description: 'Base logistics fee for Normal Delivery mode' },
+            { key: 'normal_min_dropoff_days', value: 3, description: 'Normal delivery: earliest drop-off, in days after the pickup date' },
+            { key: EXPRESS_RULES_CONFIG_KEY, value: [], description: 'Express delivery: drop-off rules per service type' },
             { key: 'chat_welcome_message', value: 'Hello! How can we help you today?', description: 'Welcome message' },
             { key: 'delivery_day', value: 'Sunday', description: 'Global Delivery Day for B2B Supplier Orders' },
             {
@@ -1286,6 +1257,18 @@ export const updateSystemConfig = async (req, res) => {
             const number = Number(value);
             if (value == null || value === '' || !Number.isFinite(number) || number < 0 || (key !== 'platform_fee_fixed' && number > 100)) return res.status(400).json({ message: 'Enter a valid non-negative fee or tax rate' });
             value = number;
+        }
+        if (key === 'normal_min_dropoff_days') {
+            const days = Number(value);
+            if (value === null || value === '' || typeof value === 'boolean' || !Number.isInteger(days) || days < 1 || days > 30) {
+                return res.status(400).json({ message: 'Earliest drop-off must be a whole number of days between 1 and 30.' });
+            }
+            value = days;
+        }
+        if (key === EXPRESS_RULES_CONFIG_KEY) {
+            const checked = validateExpressRules(value);
+            if (!checked.ok) return res.status(400).json({ message: checked.message });
+            value = checked.rules;
         }
         let nextValue = value;
         if (key === 'invoice_settings') {
@@ -1794,8 +1777,10 @@ export const getSidebarCounts = async (req, res) => {
             })),
             Service.countDocuments(scope.query('Service', { isMaster: false, approvalStatus: 'Pending' })),
             VendorMasterSupply.countDocuments(scope.query('VendorMasterSupply', { approvalStatus: 'Pending' })),
-            Ticket.countDocuments(scope.query('Ticket', { status: { $in: ['Open', 'In Progress'] }, category: { $nin: ['Missing Items', 'Damaged Items', 'Wrong Items'] } })),
-            Ticket.countDocuments(scope.query('Ticket', { status: { $in: ['Open', 'In Progress'] }, category: { $in: ['Missing Items', 'Damaged Items', 'Wrong Items'] } }))
+            // Only tickets still waiting on an admin (the requester wrote last). Once an admin replies or
+            // changes the status the ticket drops out; tickets that pre-date the `awaiting` field count until acted on.
+            Ticket.countDocuments(scope.query('Ticket', { status: { $in: ['Open', 'In Progress'] }, $or: [{ awaiting: 'Admin' }, { awaiting: { $exists: false } }], category: { $nin: ['Missing Items', 'Damaged Items', 'Wrong Items'] } })),
+            Ticket.countDocuments(scope.query('Ticket', { status: { $in: ['Open', 'In Progress'] }, $or: [{ awaiting: 'Admin' }, { awaiting: { $exists: false } }], category: { $in: ['Missing Items', 'Damaged Items', 'Wrong Items'] } }))
         ]);
 
         const registrationTotal = vendorRegCount + supplierRegCount;

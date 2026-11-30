@@ -110,6 +110,16 @@ const ticketSchema = new mongoose.Schema({
         at: { type: Date, default: Date.now }
     }],
     messages: [messageSchema],
+    // Who has to act next. Drives the notification bubbles:
+    //   'Admin'     -> the requester wrote last, admin owes a reply / status change
+    //   'Requester' -> admin replied or changed the status, the vendor/customer/supplier has not acted yet
+    //   'None'      -> resolved / closed, nobody owes anything
+    // Tickets created before this field existed have no value; they are treated as 'Admin'.
+    awaiting: { type: String, enum: ['Admin', 'Requester', 'None'], default: 'Admin' },
+    // A customer's bubble is a "you have a new reply" signal: opening the chat once settles it, and the next reply or
+    // status change from support raises it again. (Vendor and supplier bubbles keep the stricter rule: they only
+    // clear when the vendor/supplier acts.) Reset to false whenever support does something.
+    requesterSeen: { type: Boolean, default: false },
     lastMessageAt: {
         type: Date,
         default: Date.now

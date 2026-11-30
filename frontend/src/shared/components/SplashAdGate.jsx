@@ -92,7 +92,7 @@ export default function SplashAdGate({ children }) {
           role="dialog"
           aria-modal="true"
           aria-label={ad?.title ? `Advertisement: ${ad.title}` : 'Loading'}
-          className={`fixed inset-0 bg-white flex items-center justify-center overflow-hidden transition-opacity duration-200 ${leaving ? 'opacity-0' : 'opacity-100'}`}
+          data-fullscreen className={`fixed inset-0 bg-white flex items-center justify-center overflow-hidden transition-opacity duration-200 ${leaving ? 'opacity-0' : 'opacity-100'}`}
           style={{ zIndex: 2147483000 }}
         >
           {ad && (ad.type === 'video' ? (

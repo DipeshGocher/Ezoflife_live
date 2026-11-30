@@ -5,6 +5,14 @@ import { motion } from 'framer-motion';
 import { ticketApi, mediaApi } from '../../../lib/api';
 import { createAuthenticatedSocket, subscribeSocketRooms } from '../../../lib/socket';
 import toast from 'react-hot-toast';
+import useSupportBadgeStore from '../../../shared/stores/supportBadgeStore';
+
+/** The customer has seen the chat: tell the server, then refresh the dots. */
+const settleSupportDot = async (ticketId) => {
+    if (!ticketId) return;
+    await ticketApi.markSeen(ticketId);
+    useSupportBadgeStore.getState().refresh();
+};
 
 const ChatPage = () => {
     const navigate = useNavigate();
@@ -42,6 +50,8 @@ const ChatPage = () => {
                 if (existingTicket) {
                     setTicket(existingTicket);
                     setLoading(false);
+                    // Opening the chat is what settles the red dot (until support replies again).
+                    settleSupportDot(existingTicket._id);
                 } else {
                     // NEW: Typing simulation for first-time chat
                     setLoading(false); // Stop main loader early to show typing
@@ -102,6 +112,8 @@ const ChatPage = () => {
                         ...prev,
                         messages: [...prev.messages, data.message]
                     }));
+                    // A reply that arrives while the chat is open is seen at once, so no dot is left behind.
+                    if (data.message?.senderRole && data.message.senderRole !== 'Customer') settleSupportDot(ticket._id);
                 }
             });
 
@@ -163,6 +175,8 @@ const ChatPage = () => {
                 attachments: attachments
             });
             setMessage('');
+            // Replying is the action that clears this order's support bubble.
+            useSupportBadgeStore.getState().refresh();
         } catch (err) {
             console.error('Failed to send message:', err);
             toast.error('Failed to send message');

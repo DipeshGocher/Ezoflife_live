@@ -4,6 +4,17 @@ import Order from '../models/Order.js';
 import User from '../models/User.js';
 import { httpStatusForError } from '../utils/errorResponse.js';
 import { supportActor, supportError, canAccessSupport, requireSupportAccess } from '../utils/supportAccess.js';
+import Notification from '../models/Notification.js';
+
+const TICKET_STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed'];
+const CLOSED_STATUSES = ['Resolved', 'Closed'];
+const NOTIFICATION_ROLE = { Customer: 'user', Vendor: 'vendor', Supplier: 'supplier' };
+
+/** Who owes the next action after `actorRole` did something to a ticket. */
+export const awaitingAfter = (actorRole, status) => {
+    if (actorRole !== 'Admin') return 'Admin';
+    return CLOSED_STATUSES.includes(status) ? 'None' : 'Requester';
+};
 
 const ticketResponse = (req, value) => {
     if (Array.isArray(value)) return value.map(ticket => ticketResponse(req, ticket));
@@ -21,6 +32,25 @@ const emit = async (room, event, data) => {
         const { getEventPublisher } = await import('../socket.js');
         getEventPublisher().to(room).emit(event, data);
     } catch (error) { console.error('Support event delivery failed:', error.message); }
+};
+/**
+ * Tell the vendor / customer / supplier that support acted on their ticket:
+ * a saved notification (so it is there even if they were offline) plus a live
+ * socket nudge so their bubble updates without a reload.
+ */
+const notifyRequester = async (ticket, title, message) => {
+    try {
+        const recipient = String(ticket.customer?._id || ticket.customer || '');
+        if (!recipient) return;
+        const role = NOTIFICATION_ROLE[ticket.userType] || 'user';
+        await Notification.create({
+            recipient, role, title, message: String(message || '').slice(0, 200) || title, type: 'support_reply',
+            orderId: ticket.order || undefined,
+            payload: { ticketId: String(ticket._id), orderId: ticket.order ? String(ticket.order) : null, status: ticket.status }
+        });
+        await emit(`user_${recipient}`, 'push_notification', { title, body: String(message || '').slice(0, 200) });
+        await emit(`user_${recipient}`, 'support_update', { ticketId: String(ticket._id), orderId: ticket.order ? String(ticket.order) : null, awaiting: ticket.awaiting, status: ticket.status });
+    } catch (error) { console.error('Support requester notification failed:', error.message); }
 };
 const findTicket = async id => {
     const ticket = await Ticket.findById(id);
@@ -48,7 +78,8 @@ export const createTicket = async (req, res) => {
         if (orderId) await requireOrderAccess(req, orderId);
         await requireSupportAccess(req, { customer, order: orderId || null });
         const newTicket = await Ticket.create({ customer, userType, vendor: userType === 'Vendor' ? actor.id : null, supplier: userType === 'Supplier' ? actor.id : null, subject: subject || `${userType} Support Ticket`, category: category || 'Others', description, order: orderId || null,
-            messages: [{ sender: actor.id, senderRole: actor.role, message: description, attachments: attachments || [] }] });
+            messages: [{ sender: actor.id, senderRole: actor.role, message: description, attachments: attachments || [] }],
+            awaiting: awaitingAfter(actor.role, 'Open') });
         await emit('admins_pool', 'new_ticket', { ticketId: newTicket._id, subject: newTicket.subject });
         res.status(201).json(ticketResponse(req, newTicket));
     } catch (error) { fail(res, error); }
@@ -77,6 +108,44 @@ export const getTicketByOrder = async (req, res) => {
     } catch (error) { fail(res, error); }
 };
 
+/**
+ * Tickets where support has acted and the signed-in vendor / customer / supplier has not yet.
+ * Powers the notification bubbles on the order tabs and order cards.
+ */
+export const getMyAwaiting = async (req, res) => {
+    try {
+        const actor = supportActor(req);
+        const userType = ['Vendor', 'Supplier'].includes(actor.role) ? actor.role : 'Customer';
+        const filter = { customer: actor.id, userType, awaiting: 'Requester' };
+        // A customer's bubble settles once they have opened the chat (see markSeen); vendors and suppliers keep it until they act.
+        if (userType === 'Customer') filter.requesterSeen = { $ne: true };
+        const tickets = await Ticket.find(filter)
+            .select('order subject status lastMessageAt').sort({ lastMessageAt: -1 }).lean();
+        res.status(200).json({
+            total: tickets.length,
+            tickets: tickets.map(t => ({ ticketId: t._id, orderId: t.order || null, subject: t.subject, status: t.status, lastMessageAt: t.lastMessageAt }))
+        });
+    } catch (error) { fail(res, error); }
+};
+
+/**
+ * POST /api/tickets/:ticketId/seen
+ * The customer opened the chat, so the "new reply" bubble for it settles. Support's next reply or status change
+ * raises it again. Does nothing for anyone but the customer who raised the ticket.
+ */
+export const markSeen = async (req, res) => {
+    try {
+        const ticket = await findTicket(req.params.ticketId);
+        await requireSupportAccess(req, ticket);
+        const actor = supportActor(req);
+        const isRequester = actor.role !== 'Admin' && String(ticket.customer) === String(actor.id) && ticket.userType === 'Customer';
+        if (isRequester && ticket.awaiting === 'Requester' && !ticket.requesterSeen) {
+            await Ticket.updateOne({ _id: ticket._id }, { $set: { requesterSeen: true } }, { timestamps: false });
+        }
+        res.status(200).json({ ok: true, settled: Boolean(isRequester) });
+    } catch (error) { fail(res, error); }
+};
+
 export const getAllTickets = async (req, res) => {
     try {
         const tickets = await Ticket.find().populate('customer', customerFields).populate('vendor', 'displayName phone email role shopDetails').populate('supplier', 'displayName phone email role supplierDetails').populate('order', orderFields).populate('assignedTo', 'displayName').sort({ createdAt: -1 });
@@ -95,8 +164,13 @@ export const addMessage = async (req, res) => {
         ticket.messages.push({ sender: actor.id, senderRole: actor.role, message, attachments });
         ticket.lastMessageAt = new Date();
         if (actor.role === 'Admin' && ticket.status === 'Open') ticket.status = 'In Progress';
+        // A manual response is the action that settles the bubble for the replier and raises it for the other side.
+        ticket.awaiting = awaitingAfter(actor.role, ticket.status);
+        if (actor.role === 'Admin') ticket.requesterSeen = false;
         await ticket.save();
         await emit(`ticket_${ticket._id}`, 'new_message', { ticketId: ticket._id, message: ticket.messages.at(-1) });
+        if (actor.role === 'Admin') await notifyRequester(ticket, 'Support replied to your request', message);
+        else await emit('admins_pool', 'new_ticket', { ticketId: ticket._id, subject: ticket.subject });
         res.status(200).json(ticketResponse(req, ticket));
     } catch (error) { fail(res, error); }
 };
@@ -105,9 +179,14 @@ export const updateTicketStatus = async (req, res) => {
     try {
         const ticket = await findTicket(req.params.ticketId);
         await requireSupportAccess(req, ticket);
+        if (!TICKET_STATUSES.includes(req.body.status)) throw supportError(`Status must be one of: ${TICKET_STATUSES.join(', ')}`, 400);
+        const changed = ticket.status !== req.body.status;
         ticket.status = req.body.status;
+        // A status change is an admin action: it settles the admin bubble and tells the requester.
+        if (changed) { ticket.awaiting = awaitingAfter('Admin', ticket.status); ticket.requesterSeen = false; }
         await ticket.save();
         await emit(`ticket_${ticket._id}`, 'status_updated', { ticketId: ticket._id, status: ticket.status });
+        if (changed) await notifyRequester(ticket, 'Support request updated', `Your support request is now "${ticket.status}".`);
         res.status(200).json(ticketResponse(req, ticket));
     } catch (error) { fail(res, error); }
 };
@@ -136,7 +215,7 @@ export const getTicketDetails = async (req, res) => {
     try {
         const ticket = await findTicket(req.params.ticketId);
         await requireSupportAccess(req, ticket);
-        await ticket.populate([{ path: 'customer', select: customerFields }, { path: 'order', select: orderFields }, { path: 'assignedTo', select: 'displayName' }, { path: 'assignmentHistory.actor', select: 'displayName' }, { path: 'assignmentHistory.from', select: 'displayName' }, { path: 'assignmentHistory.to', select: 'displayName' }, { path: 'messages.sender', select: 'displayName profileImage role' }]);
+        await ticket.populate([{ path: 'customer', select: customerFields }, { path: 'order', select: orderFields }, { path: 'assignedTo', select: 'displayName' }, { path: 'assignmentHistory.actor', select: 'displayName' }, { path: 'assignmentHistory.from', select: 'displayName' }, { path: 'assignmentHistory.to', select: 'displayName' }, { path: 'messages.sender', select: 'displayName image role' }]);
         res.status(200).json(ticketResponse(req, ticket));
     } catch (error) { fail(res, error); }
 };

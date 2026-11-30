@@ -292,13 +292,7 @@ const ShopDetails = () => {
                     </button>
                     <h1 className="text-lg font-bold tracking-tight">Shop Profile</h1>
                 </div>
-                <div className="w-10 h-10 rounded-full bg-slate-100 overflow-hidden border-2 border-white shadow-sm">
-                    <img 
-                        src="https://lh3.googleusercontent.com/a/ACg8ocL_X_X_X_X_X_X_X_X_X_X_X=s96-c" 
-                        alt="Profile" 
-                        className="w-full h-full object-cover"
-                    />
-                </div>
+                <div className="w-10 h-10" aria-hidden="true" />
             </header>
 
             <main className="max-w-xl mx-auto px-6 py-8 space-y-8">

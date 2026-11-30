@@ -1,4 +1,6 @@
 import { servicePricing } from '../../../lib/servicePricing';
+import FieldLabel, { RequiredLegend } from '../../../shared/components/FieldLabel';
+import StickyCta from '../../../shared/components/StickyCta';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -694,6 +696,7 @@ const RegisterAsVendorPage = () => {
                 ))}
               </div>
             </motion.div>
+            <StickyCta>
     
             <motion.button 
               onClick={() => setShowLanding(false)}
@@ -701,11 +704,11 @@ const RegisterAsVendorPage = () => {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.4 }}
               whileTap={{ scale: 0.95 }}
-              className="w-full max-w-sm bg-primary text-on-primary py-6 rounded-[2rem] font-black text-sm uppercase tracking-[0.2em] shadow-2xl shadow-primary/30 flex items-center justify-center gap-3 active:scale-95 transition-all"
+              className="w-full bg-primary text-on-primary py-3.5 rounded-[2rem] font-black text-sm uppercase tracking-[0.2em] shadow-2xl shadow-primary/30 flex items-center justify-center gap-3 active:scale-95 transition-all"
             >
               Apply Now
               <span className="material-symbols-outlined text-lg">arrow_forward</span>
-            </motion.button>
+            </motion.button></StickyCta>
           </main>
         </motion.div>
       );
@@ -763,6 +766,7 @@ const RegisterAsVendorPage = () => {
                 <p className="text-[9px] font-black text-rose-400 uppercase tracking-widest mt-4 ml-1">Update the necessary fields and re-submit for review.</p>
             </motion.div>
         )}
+        <RequiredLegend className="mb-6" />
         {step === 1 && (
             <div className="space-y-12">
                 <section className="space-y-8">
@@ -776,7 +780,7 @@ const RegisterAsVendorPage = () => {
                     
                     <div className="space-y-6">
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant ml-2">Owner Full Name</label>
+                            <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant ml-2" required hint={"Your full legal name, as it appears on your PAN card."}>Owner Full Name</FieldLabel>
                             <FieldHighlight name="ownerName" isRevisionRequired={isRevisionRequired} currentUser={currentUser}>
                                 <div className={`relative group ${getFieldStatus('ownerName', isRevisionRequired, currentUser) === 'rejected' ? 'ring-2 ring-rose-500/20' : ''}`}>
                                     <div className="absolute left-6 top-1/2 -translate-y-1/2 text-primary opacity-40">
@@ -805,7 +809,7 @@ const RegisterAsVendorPage = () => {
                         </div>
 
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant ml-2">Business Entity Type</label>
+                            <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant ml-2" required hint={"How your business is registered (Proprietorship, Pvt Ltd, Franchise...). This decides which documents we ask for next."}>Business Entity Type</FieldLabel>
                             <FieldHighlight name="businessType" isRevisionRequired={isRevisionRequired} currentUser={currentUser}>
                                 <div className="relative">
                                     <button 
@@ -875,7 +879,7 @@ const RegisterAsVendorPage = () => {
                                 </AnimatePresence>
 
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant ml-2">Facility Name</label>
+                            <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant ml-2" required hint={"The name of your shop, factory or workshop, as customers will see it."}>Facility Name</FieldLabel>
                             <FieldHighlight name="facilityName" isRevisionRequired={isRevisionRequired} currentUser={currentUser}>
                                 <div className={`relative group ${getFieldStatus('facilityName', isRevisionRequired, currentUser) === 'rejected' ? 'ring-2 ring-rose-500/20' : ''}`}>
                                     <div className="absolute left-6 top-1/2 -translate-y-1/2 text-primary opacity-40">
@@ -931,7 +935,7 @@ const RegisterAsVendorPage = () => {
                         {/* PAN Section */}
                         <div className="bg-white p-6 rounded-[2rem] border border-outline-variant/5 shadow-sm space-y-4">
                             <div className="flex items-center justify-between">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-on-surface">PAN Card Details</label>
+                                <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-on-surface" required hint={"10-character Permanent Account Number (format ABCDE1234F) plus a copy of the card. Needed for tax and payouts."}>PAN Card Details</FieldLabel>
                                 <span className="text-[8px] font-black bg-primary/10 text-primary px-2 py-1 rounded-md uppercase">Mandatory</span>
                             </div>
                             <FieldHighlight name="panNumber">
@@ -961,8 +965,8 @@ const RegisterAsVendorPage = () => {
                         {(formData.businessType === 'Pvt Ltd' || formData.businessType === 'Franchise') && (
                             <div className="bg-white p-6 rounded-[2rem] border border-outline-variant/5 shadow-sm space-y-4">
                                 <div className="flex items-center justify-between">
-                                    <label className="text-[10px] font-black uppercase tracking-widest text-on-surface">GST Registration</label>
-                                    <span className="text-[8px] font-black bg-slate-100 text-slate-400 px-2 py-1 rounded-md uppercase">Optional</span>
+                                    <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-on-surface" required hint={"15-digit GSTIN (for example 27AAAAA0000A1Z5) and the GST certificate. Tap Verify to confirm the number."}>GST Registration</FieldLabel>
+                                    <span className="text-[8px] font-black bg-rose-100 text-rose-600 px-2 py-1 rounded-md uppercase">Mandatory</span>
                                 </div>
                                 <FieldHighlight name="gstNumber">
                                     <div className="flex gap-2">
@@ -997,7 +1001,7 @@ const RegisterAsVendorPage = () => {
                         {(formData.businessType === 'Proprietorship' || formData.businessType === 'Unregistered/Local') && (
                             <div className="bg-white p-6 rounded-[2rem] border border-outline-variant/5 shadow-sm space-y-4">
                                 <div className="flex items-center justify-between">
-                                    <label className="text-[10px] font-black uppercase tracking-widest text-on-surface">Aadhaar Number</label>
+                                    <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-on-surface" required hint={"12-digit Aadhaar of the owner plus a copy. It is stored securely and used only to verify your identity."}>Aadhaar Number</FieldLabel>
                                     <span className="text-[8px] font-black bg-rose-100 text-rose-600 px-2 py-1 rounded-md uppercase">Mandatory</span>
                                 </div>
                                 <FieldHighlight name="aadharNumber">
@@ -1032,7 +1036,7 @@ const RegisterAsVendorPage = () => {
                         {!(formData.businessType === 'Pvt Ltd' || formData.businessType === 'Franchise') && !formData.gstNumber && (
                             <div className="bg-amber-50 p-6 rounded-[2rem] border border-amber-100 shadow-sm space-y-4">
                                 <div className="flex items-center justify-between">
-                                    <label className="text-[10px] font-black uppercase tracking-widest text-amber-700">MSME (Udyam) Certificate</label>
+                                    <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-amber-700" required hint={"Your Udyam / MSME registration certificate. Required because no GST number was given."}>MSME (Udyam) Certificate</FieldLabel>
                                     <span className="text-[8px] font-black bg-amber-200 text-amber-700 px-2 py-1 rounded-md uppercase">Required (No GST)</span>
                                 </div>
                                 <FieldHighlight name="msmeDoc">
@@ -1052,7 +1056,7 @@ const RegisterAsVendorPage = () => {
                         {formData.businessType === 'Franchise' && (
                             <div className="bg-white p-6 rounded-[2rem] border border-outline-variant/5 shadow-sm space-y-4">
                                 <div className="flex items-center justify-between">
-                                    <label className="text-[10px] font-black uppercase tracking-widest text-on-surface">Franchise Agreement / NOC</label>
+                                    <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-on-surface" required hint={"The agreement or no-objection letter from the franchisor that allows you to operate."}>Franchise Agreement / NOC</FieldLabel>
                                     <span className="text-[8px] font-black bg-rose-100 text-rose-600 px-2 py-1 rounded-md uppercase">Mandatory</span>
                                 </div>
                                 <FieldHighlight name="franchiseDoc">
@@ -1130,7 +1134,7 @@ const RegisterAsVendorPage = () => {
                     <div className="space-y-6">
                         <div className="bg-white p-6 rounded-[2rem] border border-outline-variant/5 shadow-sm space-y-4">
                             <div className="flex items-center justify-between">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-on-surface">Geo-Location (GPS)</label>
+                                <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-on-surface" required hint={"Stand at your shop and tap the button to capture its exact map location, so riders can find you."}>Geo-Location (GPS)</FieldLabel>
                                 <span className="text-[8px] font-black bg-rose-100 text-rose-600 px-2 py-1 rounded-md uppercase">Mandatory</span>
                             </div>
                             <FieldHighlight name="location">
@@ -1215,7 +1219,7 @@ const RegisterAsVendorPage = () => {
                         </div>
 
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant ml-2">Full Facility Address</label>
+                            <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant ml-2" required hint={"Complete address of the shop or factory, including area, city and pincode."}>Full Facility Address</FieldLabel>
                             <FieldHighlight name="businessAddress">
                                 {isMapLoaded ? (
                                     <Autocomplete
@@ -1256,7 +1260,7 @@ const RegisterAsVendorPage = () => {
                                                 <span className="material-symbols-outlined text-xl">camera_outdoor</span>
                                             </div>
                                             <div className="flex flex-col">
-                                                <span className="text-[11px] font-black uppercase tracking-tight">Exterior Photo</span>
+                                                <span className="text-[11px] font-black uppercase tracking-tight">Exterior Photo <span className="text-red-500" aria-hidden="true">*</span></span>
                                                 <span className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Shop Signage/Front View</span>
                                             </div>
                                         </div>
@@ -1275,7 +1279,7 @@ const RegisterAsVendorPage = () => {
                                                 <span className="material-symbols-outlined">factory</span>
                                             </div>
                                             <div className="flex flex-col">
-                                                <span className="text-[11px] font-black uppercase tracking-tight">Interior Photos (2x)</span>
+                                                <span className="text-[11px] font-black uppercase tracking-tight">Interior Photos (2x) <span className="text-red-500" aria-hidden="true">*</span></span>
                                                 <span className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Machine/Ironing/Work Area</span>
                                             </div>
                                         </div>
@@ -1375,7 +1379,7 @@ const RegisterAsVendorPage = () => {
                     <div className="space-y-6">
                         <div className="bg-white p-6 rounded-[2rem] border border-outline-variant/5 shadow-sm space-y-4">
                             <div className="flex items-center justify-between">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-on-surface">Settlement Account</label>
+                                <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-on-surface" required hint={"The bank account your earnings are paid into. We verify it with a small test transfer."}>Settlement Account</FieldLabel>
                                 <span className="text-[8px] font-black bg-green-100 text-green-600 px-2 py-1 rounded-md uppercase tabular-nums">Required</span>
                             </div>
                             <FieldHighlight name="bankDetails">
@@ -1453,7 +1457,7 @@ const RegisterAsVendorPage = () => {
                                             <span className="material-symbols-outlined">payments</span>
                                         </div>
                                         <div className="flex flex-col">
-                                            <span className="text-[11px] font-black uppercase tracking-tight">Cancelled Cheque / Passbook</span>
+                                            <span className="text-[11px] font-black uppercase tracking-tight">Cancelled Cheque / Passbook <span className="text-red-500" aria-hidden="true">*</span></span>
                                             <span className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Mandatory for Payouts</span>
                                         </div>
                                     </div>
@@ -1473,7 +1477,7 @@ const RegisterAsVendorPage = () => {
                                     {isAgreed && <span className="material-symbols-outlined text-sm">check</span>}
                                 </div>
                                 <p className="text-[10px] font-bold text-slate-500 leading-relaxed uppercase tracking-widest">
-                                    I hereby confirm that all the information provided is accurate and I agree to the <span className="text-primary underline">Vendor Agreement</span> and <span className="text-primary underline">Privacy Policy</span>.
+                                    <span className="text-red-500" aria-hidden="true">*</span> I hereby confirm that all the information provided is accurate and I agree to the <span className="text-primary underline">Vendor Agreement</span> and <span className="text-primary underline">Privacy Policy</span>.
                                 </p>
                             </div>
                         </div>

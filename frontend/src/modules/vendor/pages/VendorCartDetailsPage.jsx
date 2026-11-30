@@ -21,6 +21,7 @@ import {
 import { b2bOrderApi, authApi } from "../../../lib/api";
 import toast from "react-hot-toast";
 import { calculateVendorCart } from "../utils/vendorCartCalculations";
+import RepeatOrderOption from "../components/RepeatOrderOption";
 
 const VendorCartDetailsPage = () => {
   const navigate = useNavigate();
@@ -31,6 +32,8 @@ const VendorCartDetailsPage = () => {
 
   const [loading, setLoading] = useState(false);
   const [profileData, setProfileData] = useState(vendorData);
+  // "Repeat this order": place the cart now, and again on a schedule.
+  const [repeat, setRepeat] = useState({ enabled: false, frequency: "Weekly" });
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -93,12 +96,9 @@ const VendorCartDetailsPage = () => {
     }
   }
 
-  if (!pincode) {
-    pincode = "452001";
-  }
-  if (!city || city === "Unknown") {
-    city = "Indore";
-  }
+  if (city === "Unknown") city = "";
+  // Never invent a city or pincode: orders are routed to suppliers by them.
+  const missingAddress = !pincode || !city;
 
   // The server decides the platform fee. Show its quote (the exact amount
   // /place will charge); fall back to the local estimate until it arrives.
@@ -156,6 +156,10 @@ const VendorCartDetailsPage = () => {
   };
 
   const handlePlaceOrder = async () => {
+    if (missingAddress) {
+      toast.error("Add your shop city and pincode in your profile before ordering supplies.");
+      return;
+    }
     const loadingToast = toast.loading("Placing B2B requests...");
     setLoading(true);
     try {
@@ -166,13 +170,21 @@ const VendorCartDetailsPage = () => {
         totalPlatformFee: totalPlatformFee,
         subTotal: itemSubtotal,
         deliveryCharges: totalDeliveryCharges,
-        city: city === "Unknown" ? "" : city || "Indore",
+        city,
         state,
-        pincode: pincode || "452001",
+        pincode,
         shippingAddress: shippingAddress || "Store Address",
+        ...(repeat.enabled ? { recurring: { frequency: repeat.frequency } } : {}),
       };
 
       const response = await b2bOrderApi.placeOrder(payload);
+
+      // What to tell the vendor about the repeat: it is set up, or the order went through but the repeat did not.
+      const repeatNote = (message) =>
+        response.recurringPlan
+          ? `${message} It will repeat ${repeat.frequency.toLowerCase()}.`
+          : message;
+      if (response.recurringError) toast.error(response.recurringError, { duration: 7000 });
 
       if (response.error || !response.orders || response.orders.length === 0) {
         toast.error(
@@ -213,7 +225,7 @@ const VendorCartDetailsPage = () => {
                 razorpay_signature: paymentResponse.razorpay_signature,
                 orderIds: orderIds,
               });
-              toast.success("Order confirmed successfully!", {
+              toast.success(repeatNote("Order confirmed successfully!"), {
                 id: loadingToast,
               });
               navigate("/vendor/material-request", {
@@ -253,7 +265,7 @@ const VendorCartDetailsPage = () => {
         const rzp = new window.Razorpay(options);
         rzp.open();
       } else {
-        toast.success("Procurement request submitted successfully!", {
+        toast.success(repeatNote("Procurement request submitted successfully!"), {
           id: loadingToast,
         });
         navigate("/vendor/material-request", {
@@ -305,6 +317,16 @@ const VendorCartDetailsPage = () => {
 
       {/* Main Content Area */}
       <main className="max-w-xl mx-auto px-4 sm:px-6 pt-20 pb-36 w-full flex-1 space-y-5">
+        {missingAddress && (
+          <div role="alert" data-testid="missing-address" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-700 flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
+            <span>
+              Your shop city or pincode is missing, so we cannot route this order to a supplier.{" "}
+              <button type="button" onClick={() => navigate("/vendor/profile")} className="underline font-black">Add it in your profile</button>.
+            </span>
+          </div>
+        )}
+
         {/* Delivery Destination Card */}
         <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm flex items-start gap-3.5">
           <div className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 shrink-0 mt-0.5">
@@ -423,8 +445,7 @@ const VendorCartDetailsPage = () => {
                               FREE Delivery Unlocked!
                             </p>
                             <p className="text-[10px] text-emerald-700 font-medium">
-                              Order meets the ₹{group.movFreeDelivery}{" "}
-                              threshold.
+                              {group.supplierName} gives free delivery when an order from them is ₹{group.movFreeDelivery} or more. Yours is ₹{group.subTotal.toFixed(0)}.
                             </p>
                           </div>
                         </div>
@@ -625,6 +646,12 @@ const VendorCartDetailsPage = () => {
             </div>
           </div>
         </div>
+
+        <RepeatOrderOption
+          enabled={repeat.enabled}
+          frequency={repeat.frequency}
+          onChange={setRepeat}
+        />
 
         {/* Terms / Assistance Note */}
         <p className="text-center text-[11px] text-slate-400 font-medium px-4">

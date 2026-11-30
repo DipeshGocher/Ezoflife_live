@@ -3,12 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { authApi, geofenceApi } from '../../../lib/api';
 import toast from 'react-hot-toast';
-import { Autocomplete } from '@react-google-maps/api';
 import { waitForGoogleMaps } from '../../../lib/googleMaps';
 import { useLocationStore } from '../../../shared/stores/locationStore';
 import { locationService } from '../../../lib/locationService';
 
-const defaultCenter = { lat: 22.7196, lng: 75.8577 }; // Indore as default
+import { buildFullAddress, addressToFormData, NO_LOCATION, hasLocation } from '../../../lib/addressUtils';
+import AddressFormModal from '../../../shared/components/AddressFormModal';
 
 const SupplierAddressesPage = () => {
   const navigate = useNavigate();
@@ -23,7 +23,6 @@ const SupplierAddressesPage = () => {
     return () => { cancelled = true; };
   }, []);
 
-  const [autocomplete, setAutocomplete] = useState(null);
   
   const initialAddresses = useMemo(() => {
     const user = JSON.parse(localStorage.getItem('supplierData') || localStorage.getItem('user') || '{}');
@@ -64,6 +63,10 @@ const SupplierAddressesPage = () => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
+  const handlePatchForm = (patch) => {
+    setFormData(prev => ({ ...prev, ...patch }));
+  };
+
   const syncAddressToStoreAndGeofence = async (targetAddress) => {
     let finalLat = targetAddress.location?.lat || 0;
     let finalLng = targetAddress.location?.lng || 0;
@@ -92,10 +95,7 @@ const SupplierAddressesPage = () => {
       }
     }
 
-    if (!finalLat && !finalLng) {
-      finalLat = defaultCenter.lat;
-      finalLng = defaultCenter.lng;
-    }
+    // No coordinates resolved: keep 0/0 ("unknown") instead of inventing a location in another city.
 
     useLocationStore.getState().setLocation({
       fullAddress: targetAddress.address,
@@ -133,7 +133,7 @@ const SupplierAddressesPage = () => {
   const handleSaveAddress = async () => {
     if (!formData.line1.trim() || !formData.pincode.trim()) return;
 
-    const fullAddressString = `${formData.line1}${formData.line2 ? `, ${formData.line2}` : ''}${formData.floor ? `, Floor ${formData.floor}` : ''}${formData.landmark ? ` (Near ${formData.landmark})` : ''}, ${formData.city}, ${formData.state} - ${formData.pincode}`;
+    const fullAddressString = buildFullAddress(formData);
 
     try {
       setIsLoading(true);
@@ -155,7 +155,7 @@ const SupplierAddressesPage = () => {
           return true;
         });
       
-      let finalLocation = (formData.location && formData.location.lat !== 0) ? formData.location : null;
+      let finalLocation = hasLocation(formData.location) ? formData.location : null;
 
       if (!finalLocation && fullAddressString) {
         try {
@@ -179,12 +179,13 @@ const SupplierAddressesPage = () => {
         }
       }
 
-      finalLocation = finalLocation || defaultCenter;
+      finalLocation = finalLocation || NO_LOCATION;
 
       const newAddrObj = {
         type: newType,
         address: fullAddressString,
         city: formData.city || '',
+        state: formData.state || '',
         pincode: formData.pincode || '',
         location: finalLocation,
         isDefault: editingAddress ? editingAddress.isDefault : updatedList.length === 0
@@ -249,7 +250,7 @@ const SupplierAddressesPage = () => {
   const openEditModal = (addr) => {
     setEditingAddress(addr);
     setNewType(addr.type);
-    setFormData(addr.raw || { line1: addr.address, line2: '', floor: '', landmark: '', pincode: '', city: '', state: '' });
+    setFormData(addressToFormData(addr));
     setIsModalOpen(true);
   };
 
@@ -436,147 +437,24 @@ const SupplierAddressesPage = () => {
         )}
       </main>
 
-      {/* Structured Address Modal */}
-      <AnimatePresence>
-        {isModalOpen && (
-          <div className="fixed inset-0 z-[100] flex items-end justify-center pointer-events-none md:items-center md:px-6">
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={closeModal}
-              className="absolute inset-0 bg-black/60 backdrop-blur-md pointer-events-auto"
-            />
-            <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="bg-white w-full max-w-lg rounded-t-[3rem] p-8 pb-10 relative z-10 shadow-2xl pointer-events-auto md:rounded-[3rem] h-[90dvh] overflow-y-auto hide-scrollbar text-left"
-            >
-              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-8 md:hidden" />
-              
-              <h3 className="text-4xl font-black tracking-tighter italic uppercase leading-none mb-2">
-                {editingAddress ? 'Modify' : 'Locate'} <br/>
-                <span className="text-slate-950 tracking-tighter">Address.</span>
-              </h3>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest opacity-60 mb-10 text-center md:text-left">Details for accurate delivery</p>
-              
-              <div className="space-y-6">
-                {/* Google Maps Search Bar */}
-                <div className="space-y-1.5 px-1">
-                  <p className="text-[9px] font-black uppercase tracking-widest text-slate-950 ml-1">Search Your Location</p>
-                  {isLoaded ? (
-                    <Autocomplete
-                      onLoad={ac => setAutocomplete(ac)}
-                      onPlaceChanged={() => {
-                        const place = autocomplete.getPlace();
-                        if (place.geometry) {
-                          const lat = place.geometry.location.lat();
-                          const lng = place.geometry.location.lng();
-                          
-                          // Parse components
-                          let city = '';
-                          let state = '';
-                          let pincode = '';
-                          place.address_components.forEach(comp => {
-                            if (comp.types.includes('locality')) city = comp.long_name;
-                            if (comp.types.includes('administrative_area_level_1')) state = comp.long_name;
-                            if (comp.types.includes('postal_code')) pincode = comp.long_name;
-                          });
-
-                          setFormData({
-                            ...formData,
-                            line1: place.name || '',
-                            line2: place.formatted_address || '',
-                            city,
-                            state,
-                            pincode,
-                            location: { lat, lng }
-                          });
-                          toast.success('Location detected!');
-                        }
-                      }}
-                    >
-                      <input 
-                        placeholder="Search for your house/building..."
-                        className="w-full bg-slate-900 text-white placeholder:text-white/30 border-none rounded-2xl px-5 py-4 text-xs font-bold outline-none focus:ring-4 focus:ring-slate-950/20 transition-all shadow-xl" 
-                      />
-                    </Autocomplete>
-                  ) : (
-                    <div className="w-full h-14 bg-slate-50 rounded-2xl animate-pulse" />
-                  )}
-                </div>
-
-                <div className="flex gap-3">
-                  {addressTypes.map(type => {
-                    const isTaken = !editingAddress && (type === 'Home' || type === 'Office') && addresses.some(a => a.type === type);
-                    
-                    return (
-                      <button
-                        key={type}
-                        disabled={isTaken}
-                        onClick={() => setNewType(type)}
-                        className={`flex-1 py-4 rounded-2xl text-[9px] font-black uppercase tracking-widest transition-all ${
-                          newType === type 
-                            ? 'bg-black text-white shadow-xl shadow-black/20' 
-                            : isTaken 
-                              ? 'bg-slate-50 text-slate-200 border border-slate-100 cursor-not-allowed opacity-50' 
-                              : 'bg-slate-50 text-slate-400 border border-black/5 hover:border-slate-950/30'
-                        }`}
-                      >
-                        <div className="flex flex-col items-center gap-1">
-                          {isTaken && <span className="material-symbols-outlined text-[10px]">lock</span>}
-                          {type}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="grid grid-cols-1 gap-4">
-                  <AddressInput label="Address Line 1" placeholder="Flat/House No, Building Name" value={formData.line1} onChange={(v) => handleInputChange('line1', v)} />
-                  <AddressInput label="Address Line 2" placeholder="Street, Area Name" value={formData.line2} onChange={(v) => handleInputChange('line2', v)} />
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <AddressInput label="Floor / Apt" placeholder="e.g. 4th Floor" value={formData.floor} onChange={(v) => handleInputChange('floor', v)} />
-                    <AddressInput label="Landmark" placeholder="Near Temple/Gym" value={formData.landmark} onChange={(v) => handleInputChange('landmark', v)} />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <AddressInput label="Pincode" placeholder="6-digit ZIP" type="number" value={formData.pincode} onChange={(v) => handleInputChange('pincode', v)} />
-                    <AddressInput label="City" placeholder="City Name" value={formData.city} onChange={(v) => handleInputChange('city', v)} />
-                  </div>
-
-                  <AddressInput label="State" placeholder="State Name" value={formData.state} onChange={(v) => handleInputChange('state', v)} />
-                </div>
-
-                <button 
-                  onClick={handleSaveAddress}
-                  className="w-full bg-black text-white py-5 rounded-[1.5rem] font-black text-[10px] uppercase tracking-widest shadow-xl shadow-black/20 hover:shadow-black/30 transition-all active:scale-[0.98] mt-2"
-                >
-                  {editingAddress ? 'Continue Updates' : 'Save Address'}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <AddressFormModal
+        isOpen={isModalOpen}
+        onClose={closeModal}
+        isEditing={!!editingAddress}
+        isMapsLoaded={isLoaded}
+        addressTypes={addressTypes}
+        isTypeDisabled={() => false}
+        type={newType}
+        onTypeChange={setNewType}
+        formData={formData}
+        onChange={handleInputChange}
+        onPatch={handlePatchForm}
+        onSave={handleSaveAddress}
+        isSaving={isLoading}
+        theme="slate"
+      />
     </motion.div>
   );
 };
-
-const AddressInput = ({ label, placeholder, value, onChange, type = "text" }) => (
-  <div className="space-y-1.5 px-1 text-left">
-    <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">{label}</p>
-    <input 
-      type={type}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      className="w-full bg-slate-50 border border-black/5 rounded-2xl px-5 py-4 text-xs font-bold outline-none focus:ring-4 focus:ring-slate-950/10 transition-all"
-    />
-  </div>
-);
 
 export default SupplierAddressesPage;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import FieldLabel from '../../../shared/components/FieldLabel';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { mediaApi } from '../../../lib/api';
@@ -164,7 +165,7 @@ const AdvertiseWithUsPage = () => {
 
                                 <div className="space-y-6">
                                     <div>
-                                        <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1">Brand Name</label>
+                                        <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1" required>Brand Name</FieldLabel>
                                         <div className="bg-surface-container-low rounded-3xl p-5 border border-slate-300 shadow-sm focus-within:bg-white transition-all">
                                             <input 
                                                 required 
@@ -177,7 +178,7 @@ const AdvertiseWithUsPage = () => {
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1">Contact Email</label>
+                                        <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1" required>Contact Email</FieldLabel>
                                         <div className="bg-surface-container-low rounded-3xl p-5 border border-slate-300 shadow-sm focus-within:bg-white transition-all">
                                             <input 
                                                 required 
@@ -191,7 +192,7 @@ const AdvertiseWithUsPage = () => {
                                     </div>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1">Contact Number</label>
+                                            <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1" required>Contact Number</FieldLabel>
                                             <div className="bg-surface-container-low rounded-3xl p-5 border border-slate-300 shadow-sm focus-within:bg-white transition-all">
                                                 <input 
                                                     required 
@@ -287,7 +288,7 @@ const AdvertiseWithUsPage = () => {
                                     </AnimatePresence>
 
                                     <div>
-                                        <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1">Monthly Budget (₹)</label>
+                                        <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1" required>Monthly Budget (₹)</FieldLabel>
                                         <div className="bg-surface-container-low rounded-3xl p-5 border border-slate-300 shadow-sm focus-within:bg-white transition-all flex items-center">
                                             <span className="text-on-surface font-black mr-2 opacity-50">₹</span>
                                             <input 

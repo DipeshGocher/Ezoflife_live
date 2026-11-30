@@ -2,6 +2,8 @@ import React, { useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 // eslint-disable-next-line no-unused-vars
 import { motion } from "framer-motion";
+import NotificationBubble from "../../../shared/components/NotificationBubble";
+import { useSupportBadges } from "../../../shared/stores/supportBadgeStore";
 
 const BottomNav = () => {
   const navigate = useNavigate();
@@ -15,6 +17,16 @@ const BottomNav = () => {
       return "customer";
     }
   }, []);
+
+  // Customers and vendors get a bubble when support has replied to one of their orders.
+  const hasSession = (() => {
+    try { return !!localStorage.getItem("token"); } catch { return false; }
+  })();
+  const { total: supportTotal } = useSupportBadges(hasSession && (userRole === "customer" || userRole === "vendor"));
+  const bubbleFor = (path) =>
+    (userRole === "customer" && path === "/user/orders") || (userRole === "vendor" && path === "/vendor/dashboard")
+      ? supportTotal
+      : 0;
 
   const navItems = useMemo(() => {
     switch (userRole) {
@@ -107,6 +119,7 @@ const BottomNav = () => {
                 <span className="font-headline font-black text-[7px] uppercase tracking-widest">
                   {item.label}
                 </span>
+                <NotificationBubble dot count={bubbleFor(item.path)} className="!-top-2 !-right-1" />
               </div>
             </motion.button>
           );

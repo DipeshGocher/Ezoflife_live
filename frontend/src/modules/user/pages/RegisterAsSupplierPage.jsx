@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import FieldLabel, { RequiredLegend } from '../../../shared/components/FieldLabel';
+import StickyCta from '../../../shared/components/StickyCta';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -623,9 +625,9 @@ const RegisterAsSupplierPage = () => {
               </div>
             </motion.div>
             {!applicationStatus && (
-                <motion.button onClick={() => setShowLanding(false)} whileTap={{ scale: 0.95 }} className="w-full max-w-sm bg-primary text-on-primary py-6 rounded-[2rem] font-black text-sm uppercase tracking-[0.2em] shadow-2xl flex items-center justify-center gap-3">
+                <StickyCta><motion.button onClick={() => setShowLanding(false)} whileTap={{ scale: 0.95 }} className="w-full bg-primary text-on-primary py-3.5 rounded-[2rem] font-black text-sm uppercase tracking-[0.2em] shadow-2xl flex items-center justify-center gap-3">
                   Start Application <span className="material-symbols-outlined text-lg">arrow_forward</span>
-                </motion.button>
+                </motion.button></StickyCta>
             )}
           </main>
         </motion.div>
@@ -653,6 +655,7 @@ const RegisterAsSupplierPage = () => {
       </header>
 
       <main className="pt-36 px-6 max-w-2xl mx-auto w-full">
+        <RequiredLegend className="mb-4" />
         {isRevisionRequired && (
             <motion.div 
                 initial={{ y: -20, opacity: 0 }}
@@ -696,7 +699,7 @@ const RegisterAsSupplierPage = () => {
                     <div className="space-y-4">
                         <FieldHighlight name="registeredBusinessName" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                             <div className="space-y-2">
-                                <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Registered Business Name</label>
+                                <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"The legal name of your business, exactly as on your registration documents."}>Registered Business Name</FieldLabel>
                                 <input 
                                     type="text"
                                     value={formData.registeredBusinessName}
@@ -710,7 +713,7 @@ const RegisterAsSupplierPage = () => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FieldHighlight name="contactPersonName" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                                 <div className="space-y-2">
-                                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Contact Person Name</label>
+                                    <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"The person we should speak to about onboarding and orders."}>Contact Person Name</FieldLabel>
                                     <input 
                                         type="text"
                                         value={formData.contactPersonName}
@@ -722,7 +725,7 @@ const RegisterAsSupplierPage = () => {
                             </FieldHighlight>
                             <FieldHighlight name="designation" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                                 <div className="space-y-2">
-                                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Designation</label>
+                                    <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"Their role in the business, for example Director or Sales Head."}>Designation</FieldLabel>
                                     <input 
                                         type="text"
                                         value={formData.designation}
@@ -736,7 +739,7 @@ const RegisterAsSupplierPage = () => {
 
                         <FieldHighlight name="entityType" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                             <div className="space-y-2 relative">
-                                <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Entity Type</label>
+                                <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"How your business is registered. Distributors / Wholesalers must also upload a Manufacturer Authorization Letter."}>Entity Type</FieldLabel>
                                 <button 
                                     type="button"
                                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
@@ -779,7 +782,7 @@ const RegisterAsSupplierPage = () => {
 
                 <FieldHighlight name="supplyCategories" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                     <div className="space-y-4">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2">Supply Categories (Select Multiple)</label>
+                        <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2" required hint={"Pick every product category you supply. Choose at least one."}>Supply Categories (Select Multiple)</FieldLabel>
                         <div className="flex flex-wrap gap-2">
                             {categories.map((cat) => (
                                 <button
@@ -799,12 +802,14 @@ const RegisterAsSupplierPage = () => {
                     </div>
                 </FieldHighlight>
 
+                <StickyCta>
                 <button 
                     onClick={handleNext}
-                    className="w-full bg-slate-900 text-white py-6 rounded-[2rem] font-black text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-slate-900/10 active:scale-95 transition-all flex items-center justify-center gap-3 mt-10"
+                    className="w-full bg-slate-900 text-white py-3.5 rounded-[2rem] font-black text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-slate-900/10 active:scale-95 transition-all flex items-center justify-center gap-3 mt-10"
                 >
                     Next: Legal & Compliance <span className="material-symbols-outlined text-lg">arrow_forward</span>
                 </button>
+                </StickyCta>
             </motion.div>
         )}
 
@@ -814,7 +819,7 @@ const RegisterAsSupplierPage = () => {
                 <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-6">
                     <FieldHighlight name="gstNumber" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                     <div className="space-y-2">
-                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">GST Registration Number</label>
+                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"15-digit GSTIN (for example 27AAAAA0000A1Z5). Tap Verify to confirm it."}>GST Registration Number</FieldLabel>
                         <div className="flex gap-2">
                             <input 
                                 type="text"
@@ -854,7 +859,7 @@ const RegisterAsSupplierPage = () => {
                     <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-4">
                         <FieldHighlight name="panNumber" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                         <div className="space-y-2">
-                            <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Business PAN</label>
+                            <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"10-character PAN of the business (format ABCDE1234F) plus a copy of the card."}>Business PAN</FieldLabel>
                             <input 
                                 type="text"
                                 value={formData.panNumber}
@@ -880,7 +885,7 @@ const RegisterAsSupplierPage = () => {
                     <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-4">
                         <FieldHighlight name="gstDoc" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                         <div className="space-y-2">
-                            <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">GST Certificate</label>
+                            <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"Upload your GST registration certificate. Required for all suppliers."}>GST Certificate</FieldLabel>
                             <p className="text-[10px] font-bold text-slate-500 mb-2 italic">Mandatory for all suppliers</p>
                         </div>
                         <div className="relative group">
@@ -897,7 +902,7 @@ const RegisterAsSupplierPage = () => {
                     <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-4">
                         <FieldHighlight name="msmeDoc" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                         <div className="space-y-2">
-                            <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">MSME / Trade License</label>
+                            <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Optional, but recommended: it helps us approve your account faster."}>MSME / Trade License</FieldLabel>
                             <p className="text-[10px] font-bold text-slate-500 mb-2 italic">Optional but recommended</p>
                         </div>
                         <div className="relative group">
@@ -915,7 +920,7 @@ const RegisterAsSupplierPage = () => {
                         <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-4 ring-2 ring-primary/5">
                             <FieldHighlight name="manufacturerAuthDoc" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                             <div className="space-y-2">
-                                <label className="text-[9px] font-black uppercase tracking-widest text-primary ml-1">Manufacturer Authorization</label>
+                                <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-primary ml-1" required hint={"A letter from the manufacturer authorizing you to sell their products. Required for Distributors / Wholesalers."}>Manufacturer Authorization</FieldLabel>
                                 <p className="text-[10px] font-bold text-slate-500 mb-2 italic">Mandatory for Wholesalers</p>
                             </div>
                             <div className="relative group">
@@ -930,12 +935,14 @@ const RegisterAsSupplierPage = () => {
                     )}
                 </div>
 
+                <StickyCta>
                 <button 
                     onClick={handleNext}
-                    className="w-full bg-slate-900 text-white py-6 rounded-[2rem] font-black text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-slate-900/10 active:scale-95 transition-all flex items-center justify-center gap-3 mt-10"
+                    className="w-full bg-slate-900 text-white py-3.5 rounded-[2rem] font-black text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-slate-900/10 active:scale-95 transition-all flex items-center justify-center gap-3 mt-10"
                 >
                     Next: Warehouse & Logistics <span className="material-symbols-outlined text-lg">arrow_forward</span>
                 </button>
+                </StickyCta>
             </motion.div>
         )}
 
@@ -953,7 +960,7 @@ const RegisterAsSupplierPage = () => {
                     <div className="space-y-4">
                         {/* City Dropdown */}
                         <div className="space-y-1.5">
-                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">City</label>
+                            <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The city your warehouse delivers from."}>City</FieldLabel>
                             <div className="relative">
                                 <select 
                                     required
@@ -972,7 +979,7 @@ const RegisterAsSupplierPage = () => {
 
                         {/* Zone Dropdown */}
                         <div className="space-y-1.5">
-                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Zone</label>
+                            <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The service zone inside that city that you can serve."}>Zone</FieldLabel>
                             <div className="relative">
                                 <select 
                                     required
@@ -992,7 +999,7 @@ const RegisterAsSupplierPage = () => {
 
                         {/* Area (Pincode) Dropdown */}
                         <div className="space-y-1.5">
-                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Area (Pincode)</label>
+                            <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The area (pincode) you deliver to, so vendors nearby can find you."}>Area (Pincode)</FieldLabel>
                             <div className="relative">
                                 <select 
                                     required
@@ -1016,7 +1023,7 @@ const RegisterAsSupplierPage = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <FieldHighlight name="vehicles" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                     <div className="space-y-4">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2">Vehicle Infrastructure</label>
+                        <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2" required hint={"The vehicles you use for delivery. Choose at least one."}>Vehicle Infrastructure</FieldLabel>
                         <div className="bg-white rounded-[2rem] p-6 border border-slate-100 shadow-sm space-y-2">
                             {vehicleOptions.map(option => (
                                 <button
@@ -1037,7 +1044,7 @@ const RegisterAsSupplierPage = () => {
 
                     <FieldHighlight name="deliveryFrequency" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                     <div className="space-y-4">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2">Delivery Frequency</label>
+                        <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2" required hint={"How often you deliver to vendors: weekly, thrice a week or monthly."}>Delivery Frequency</FieldLabel>
                         <div className="bg-white rounded-[2rem] p-6 border border-slate-100 shadow-sm space-y-2">
                             {frequencyOptions.map(option => (
                                 <button
@@ -1069,7 +1076,7 @@ const RegisterAsSupplierPage = () => {
                                 {/* Weekly Dropdown */}
                                 {formData.deliveryFrequency.includes('Weekly') && (
                                     <div className="space-y-1.5 relative">
-                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Weekly Delivery Day</label>
+                                        <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The day of the week on which weekly deliveries go out."}>Weekly Delivery Day</FieldLabel>
                                         <button
                                             type="button"
                                             onClick={() => setActiveWeeklyDropdown(!activeWeeklyDropdown)}
@@ -1111,7 +1118,7 @@ const RegisterAsSupplierPage = () => {
                                 {/* Thrice a Week Dropdowns */}
                                 {formData.deliveryFrequency.includes('Thrice a Week') && (
                                     <div className="space-y-2">
-                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Thrice a Week Delivery Days</label>
+                                        <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The three days of the week on which deliveries go out."}>Thrice a Week Delivery Days</FieldLabel>
                                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                             {[0, 1, 2].map((idx) => (
                                                 <div key={idx} className="relative">
@@ -1168,7 +1175,7 @@ const RegisterAsSupplierPage = () => {
                                 {/* Monthly Dropdown */}
                                 {formData.deliveryFrequency.includes('Monthly') && (
                                     <div className="space-y-1.5 relative">
-                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Monthly Delivery Date</label>
+                                        <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The date of the month on which monthly deliveries go out."}>Monthly Delivery Date</FieldLabel>
                                         <button
                                             type="button"
                                             onClick={() => setActiveMonthlyDropdown(!activeMonthlyDropdown)}
@@ -1218,7 +1225,7 @@ const RegisterAsSupplierPage = () => {
 
                 {/* Warehouse Media Uploads */}
                 <div className="space-y-4">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2">Warehouse Media (Mandatory)</label>
+                    <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2" required hint={"At least 2 photos of your stock and 1 photo of the dispatch area, so we can verify your warehouse."}>Warehouse Media</FieldLabel>
                     <div className="grid grid-cols-3 gap-4">
                         {[0, 1].map((idx) => (
                             <div key={`stock-${idx}`} className="relative aspect-square">
@@ -1251,7 +1258,7 @@ const RegisterAsSupplierPage = () => {
                     </div>
                     <FieldHighlight name="ownerAadhaar" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                     <div className="space-y-2">
-                        <label className="text-[8px] font-bold uppercase tracking-widest text-white/40 ml-1">Owner Aadhaar Number (Internal Record Only)</label>
+                        <FieldLabel className="text-[8px] font-bold uppercase tracking-widest text-white/40 ml-1" hint={"Optional. Kept only in our internal records for verification and never shown to anyone."}>Owner Aadhaar Number (Internal Record Only)</FieldLabel>
                         <input 
                             type="text"
                             value={formData.ownerAadhaar}
@@ -1263,12 +1270,14 @@ const RegisterAsSupplierPage = () => {
                     </FieldHighlight>
                 </div>
 
+                <StickyCta>
                 <button 
                     onClick={handleNext}
-                    className="w-full bg-slate-900 text-white py-6 rounded-[2rem] font-black text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-slate-900/10 active:scale-95 transition-all flex items-center justify-center gap-3 mt-10"
+                    className="w-full bg-slate-900 text-white py-3.5 rounded-[2rem] font-black text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-slate-900/10 active:scale-95 transition-all flex items-center justify-center gap-3 mt-10"
                 >
                     Next: Financials & Agreement <span className="material-symbols-outlined text-lg">arrow_forward</span>
                 </button>
+                </StickyCta>
             </motion.div>
         )}
 
@@ -1287,7 +1296,7 @@ const RegisterAsSupplierPage = () => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <FieldHighlight name="bankName" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
-                                <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Account Holder Name</label>
+                                <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"The name on the bank account where your payments will be settled."}>Account Holder Name</FieldLabel>
                                 <input 
                                     type="text"
                                     value={formData.bankName}
@@ -1299,7 +1308,7 @@ const RegisterAsSupplierPage = () => {
                             </div>
                             <div className="space-y-2">
                                 <FieldHighlight name="ifscCode" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
-                                <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">IFSC Code</label>
+                                <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"11-character code of your bank branch (for example SBIN0001234). It is printed on your cheque book."}>IFSC Code</FieldLabel>
                                 <input 
                                     type="text"
                                     value={formData.ifscCode}
@@ -1313,7 +1322,7 @@ const RegisterAsSupplierPage = () => {
 
                         <div className="space-y-2">
                             <FieldHighlight name="accountNumber" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
-                            <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Account Number</label>
+                            <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"Your bank account number. Payments for your supplies are settled here."}>Account Number</FieldLabel>
                             <div className="flex flex-col sm:flex-row gap-3">
                                 <input 
                                     type={isBankVerified ? "text" : "password"}
@@ -1364,7 +1373,7 @@ const RegisterAsSupplierPage = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-4">
                         <FieldHighlight name="cancelledChequeDoc" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
-                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Cancelled Cheque</label>
+                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"A photo or PDF of a cheque with CANCELLED written across it, to confirm the account is yours."}>Cancelled Cheque</FieldLabel>
                         <div className="relative group aspect-video">
                             <input type="file" onChange={(e) => handleFileUpload(e, 'cancelledChequeDoc')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
                             <div className={`w-full h-full border-2 border-dashed rounded-3xl flex flex-col items-center justify-center transition-all ${formData.cancelledChequeDoc ? 'border-emerald-500 bg-emerald-50' : 'border-slate-100 hover:border-primary/40'}`}>
@@ -1377,7 +1386,7 @@ const RegisterAsSupplierPage = () => {
 
                     <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-4">
                         <FieldHighlight name="priceListDoc" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
-                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Product Catalog / Price List</label>
+                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"A PDF of the products you supply with their prices."}>Product Catalog / Price List</FieldLabel>
                         <div className="relative group aspect-video">
                             <input type="file" onChange={(e) => handleFileUpload(e, 'priceListDoc')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
                             <div className={`w-full h-full border-2 border-dashed rounded-3xl flex flex-col items-center justify-center transition-all ${formData.priceListDoc ? 'border-emerald-500 bg-emerald-50' : 'border-slate-100 hover:border-primary/40'}`}>
@@ -1400,11 +1409,12 @@ const RegisterAsSupplierPage = () => {
                             {formData.termsAccepted && <span className="material-symbols-outlined text-white text-sm font-black">check</span>}
                         </div>
                         <p className="text-[10px] font-bold text-slate-500 leading-relaxed">
-                            I hereby declare that all provided information is true to my knowledge. I have read and agree to <span className="text-primary underline">Spinzyt’s Privacy Policy</span> and <span className="text-primary underline">Terms & Conditions</span> for the Supplier Program.
+                            <span className="text-red-500" aria-hidden="true">*</span> I hereby declare that all provided information is true to my knowledge. I have read and agree to <span className="text-primary underline">Spinzyt’s Privacy Policy</span> and <span className="text-primary underline">Terms & Conditions</span> for the Supplier Program.
                         </p>
                     </button>
                 </div>
 
+                <StickyCta>
                 <button 
                     onClick={async () => {
                         if (!formData.bankName || !formData.accountNumber || !formData.ifscCode || !formData.cancelledChequeDoc || !formData.priceListDoc || !formData.termsAccepted) {
@@ -1437,11 +1447,12 @@ const RegisterAsSupplierPage = () => {
                         }
                     }}
                     disabled={isSubmitting}
-                    className="w-full bg-primary text-on-primary py-7 rounded-[2.5rem] font-black text-xs uppercase tracking-[0.2em] shadow-2xl shadow-primary/20 active:scale-95 transition-all flex items-center justify-center gap-3 mt-10"
+                    className="w-full bg-primary text-on-primary py-3.5 rounded-[2.5rem] font-black text-xs uppercase tracking-[0.2em] shadow-2xl shadow-primary/20 active:scale-95 transition-all flex items-center justify-center gap-3 mt-10"
                 >
                     {isSubmitting ? 'Processing Application...' : 'Submit for Verification'}
                     <span className="material-symbols-outlined text-xl">verified</span>
                 </button>
+                </StickyCta>
             </motion.div>
         )}
       </main>

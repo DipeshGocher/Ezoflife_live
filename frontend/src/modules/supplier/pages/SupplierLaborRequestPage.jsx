@@ -214,8 +214,8 @@ const SupplierLaborRequestPage = () => {
                                             >
                                                 <div className="flex items-center gap-4">
                                                     <div className="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center text-slate-900 shadow-inner overflow-hidden">
-                                                        {app.applicant?.profileImage ? (
-                                                            <img src={app.applicant.profileImage} alt="" className="w-full h-full object-cover" />
+                                                        {app.applicant?.image ? (
+                                                            <img src={app.applicant.image} alt="" className="w-full h-full object-cover" />
                                                         ) : (
                                                             <span className="material-symbols-outlined">person</span>
                                                         )}
@@ -265,8 +265,8 @@ const SupplierLaborRequestPage = () => {
                                 <div className="flex justify-between items-start mb-8">
                                     <div className="flex items-center gap-4">
                                         <div className="w-16 h-16 bg-slate-100 rounded-[2rem] flex items-center justify-center text-slate-900 overflow-hidden shadow-inner">
-                                            {viewingApplication.applicant?.profileImage ? (
-                                                <img src={viewingApplication.applicant.profileImage} alt="" className="w-full h-full object-cover" />
+                                            {viewingApplication.applicant?.image ? (
+                                                <img src={viewingApplication.applicant.image} alt="" className="w-full h-full object-cover" />
                                             ) : (
                                                 <span className="material-symbols-outlined text-3xl">person</span>
                                             )}

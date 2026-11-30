@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import FieldLabel from '../../../shared/components/FieldLabel';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { partnershipApi } from '../../../lib/api';
@@ -181,7 +182,7 @@ const PartnershipInquiryPage = () => {
                             >
                                 <div className="space-y-6">
                                     <div>
-                                        <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1">Company / Individual Name</label>
+                                        <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1" required>Company / Individual Name</FieldLabel>
                                         <div className="bg-white rounded-3xl p-5 border border-slate-300 shadow-sm focus-within:ring-2 focus-within:ring-primary/20 transition-all">
                                             <input 
                                                 required 
@@ -194,7 +195,7 @@ const PartnershipInquiryPage = () => {
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1">Contact Email</label>
+                                        <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1" required>Contact Email</FieldLabel>
                                         <div className="bg-white rounded-3xl p-5 border border-slate-300 shadow-sm focus-within:ring-2 focus-within:ring-primary/20 transition-all">
                                             <input 
                                                 required 
@@ -208,7 +209,7 @@ const PartnershipInquiryPage = () => {
                                     </div>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1">Phone Number</label>
+                                            <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1" required>Phone Number</FieldLabel>
                                             <div className="bg-white rounded-3xl p-5 border border-slate-300 shadow-sm focus-within:ring-2 focus-within:ring-primary/20 transition-all">
                                                 <input 
                                                     required 
@@ -332,7 +333,7 @@ const PartnershipInquiryPage = () => {
                                         </div>
                                     </div>
                                     <div>
-                                        <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1">Brief Proposal</label>
+                                        <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-4 ml-1" required>Brief Proposal</FieldLabel>
                                         <div className="bg-white rounded-3xl p-5 border border-slate-300 shadow-sm focus-within:ring-2 focus-within:ring-primary/20 transition-all">
                                             <textarea 
                                                 required

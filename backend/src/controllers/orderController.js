@@ -17,6 +17,7 @@ import PaymentTransaction from '../models/PaymentTransaction.js';
 import { getRazorpay } from '../utils/razorpayClient.js';
 import { calculateOrderPrice } from '../utils/pricingEngine.js';
 import { priceCustomerOrder, PricingError } from '../utils/customerOrderPricing.js';
+import { checkDropoffRules } from '../utils/dropoffEnforcement.js';
 import { openCheckout, claimPayment, linkPayment, refundConsumed, PaymentError } from '../services/paymentLedger.js';
 import { sendError } from '../utils/errorResponse.js';
 import { estimateWeightFromItems, MAX_WEIGHT_KG, parseWeightKg, resolveOrderWeight } from '../utils/orderWeight.js';
@@ -313,6 +314,10 @@ export const createRazorpayOrder = async (req, res) => {
             const customer = await User.findById(customerId);
             if (!customer) return res.status(404).json({ message: 'Customer user not found' });
 
+            // Refuse a drop-off the admin's rules do not allow before the customer is asked to pay.
+            const dropoff = await checkDropoffRules(req.body.order || {});
+            if (!dropoff.ok) return res.status(dropoff.status).json({ code: dropoff.code, message: dropoff.message, earliest: dropoff.earliest });
+
             const quote = await priceCustomerOrder({ ...(req.body.order || {}), customer });
             if (quote.payableOnline < 1) {
                 return res.status(400).json({ message: 'Nothing to pay online for this order', quote: { payable: 0 } });
@@ -426,6 +431,10 @@ export const createOrder = async (req, res) => {
             throw error;
         }
         const finalPriceBreakdown = { ...quote.priceBreakdown };
+
+        // The admin's drop-off rules: normal delivery's minimum days, and the express rules per service type.
+        const dropoff = await checkDropoffRules({ items, deliveryMode, pickupSlot, deliverySlot });
+        if (!dropoff.ok) return res.status(dropoff.status).json({ code: dropoff.code, message: dropoff.message, earliest: dropoff.earliest });
 
         // --- DROP-OFF CALCULATION ---
         const itemIds = items.map(i => i.serviceId);

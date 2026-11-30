@@ -1,6 +1,7 @@
 import Service from '../models/Service.js';
 import User from '../models/User.js';
 import SystemConfig from '../models/SystemConfig.js';
+import { decideCustomService } from '../services/serviceCatalog.js';
 
 // Get all services
 export const getAllServices = async (req, res) => {
@@ -156,6 +157,18 @@ export const updateService = async (req, res) => {
             delete req.body.approvalStatus;
             delete req.body.isMaster;
             delete req.body.vendorId;
+        }
+
+        // An admin approving / denying a vendor's own service request: record the decision, add an
+        // approved service to the shared catalogue for ALL vendors, and notify the right people.
+        const decision = req.body.approvalStatus;
+        if (req.user?.role === 'Admin' && service.vendorId && !service.isMaster
+            && ['Approved', 'Rejected'].includes(decision) && service.approvalStatus !== decision) {
+            const outcome = await decideCustomService(service, { approved: decision === 'Approved', message: req.body.adminMessage });
+            return res.status(200).json({
+                ...service.toObject(),
+                catalog: { addedToCatalog: outcome.createdCatalogEntry, masterServiceId: outcome.master?._id || null, vendorsNotified: outcome.notifiedVendors }
+            });
         }
 
         const updatedService = await Service.findByIdAndUpdate(

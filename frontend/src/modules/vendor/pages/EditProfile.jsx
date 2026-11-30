@@ -4,6 +4,11 @@ import { motion } from 'framer-motion';
 import VendorHeader from '../components/VendorHeader';
 import { authApi } from '../../../lib/api';
 import toast from 'react-hot-toast';
+import ProfilePhoto from '../../../shared/components/ProfilePhoto';
+import FieldLabel, { RequiredLegend } from '../../../shared/components/FieldLabel';
+import StickyCta from '../../../shared/components/StickyCta';
+import { GENDER_OPTIONS } from '../../../lib/profilePhoto';
+import ThemedSelect from '../../../shared/components/ThemedSelect';
 
 const EditProfile = () => {
     const navigate = useNavigate();
@@ -18,7 +23,9 @@ const EditProfile = () => {
         ownerName: vData.ownerName || vData.displayName || '',
         email: vData.email || '',
         phone: vData.phone ? `+91 ${vData.phone}` : '',
+        gender: vData.gender || '',
     }), [vData]);
+    const [photoUser, setPhotoUser] = useState(vData);
 
     const [formData, setFormData] = useState(initialFormData);
     const [isSaving, setIsSaving] = useState(false);
@@ -35,8 +42,10 @@ const EditProfile = () => {
                     shopName: u.shopDetails?.name || u.displayName || '',
                     ownerName: u.ownerName || u.displayName || '',
                     email: u.email || '',
-                    phone: u.phone ? `+91 ${u.phone}` : ''
+                    phone: u.phone ? `+91 ${u.phone}` : '',
+                    gender: u.gender || ''
                 });
+                setPhotoUser(u);
             } catch (err) {
                 console.error('Failed to load vendor profile:', err);
             }
@@ -46,12 +55,16 @@ const EditProfile = () => {
 
     const handleSave = async () => {
         if (!vendorId) return toast.error('No vendor session found');
+        if (!formData.shopName.trim()) return toast.error('Shop name is required');
+        if (!formData.ownerName.trim()) return toast.error('Owner name is required');
+        if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) return toast.error('Enter a valid email address');
         try {
             setIsSaving(true);
             const updated = await authApi.updateProfile(vendorId, {
-                displayName: formData.shopName,
-                ownerName: formData.ownerName,
-                email: formData.email,
+                displayName: formData.shopName.trim(),
+                ownerName: formData.ownerName.trim(),
+                email: formData.email.trim(),
+                gender: formData.gender,
                 shopDetails: { name: formData.shopName }
             });
 
@@ -81,27 +94,17 @@ const EditProfile = () => {
                 className="max-w-xl mx-auto px-6 py-8"
             >
                 <div className="bg-white rounded-3xl p-8 shadow-sm border border-slate-100 space-y-8">
+                    <RequiredLegend />
                     {/* Profile Picture */}
                     <div className="flex flex-col items-center gap-4">
-                        <div className="relative group">
-                            <div className="w-28 h-28 rounded-3xl bg-slate-100 overflow-hidden border-4 border-white shadow-xl">
-                                <img 
-                                    className="w-full h-full object-cover" 
-                                    src="https://lh3.googleusercontent.com/aida-public/AB6AXuAT1G7gcHTDKYAyUsrelXEMf2w6RQyBCMwtQmyqi-a7ZPOQcRRYhe1gqMBSPUsXY8Ru16zqZWc8aMj-kve41JSGpk8PBMQSmPvwiBPyQnE-KlBH_j2zy2u_kqX_CmMYKy2-bOYW3G-i3PiCbE759VmmQXpJyL_cmmWYbnIEV-rZR8sjSexO93iameBgS7Rd19y8CQTrD4Ke46jtuCZrbKo6LTv7KtyX4330_FAPFGYdMldUrndR32fDYqOWnPk42gI1Zxydi6FSoas" 
-                                    alt="Vendor" 
-                                />
-                            </div>
-                            <button className="absolute -bottom-2 -right-2 bg-[#3D5AFE] text-white p-2 rounded-xl shadow-lg hover:bg-[#304FFE] transition-all">
-                                <span className="material-symbols-outlined text-[18px]">photo_camera</span>
-                            </button>
-                        </div>
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Store Avatar</p>
+                        <ProfilePhoto user={photoUser} onUpdated={(u) => setPhotoUser((prev) => ({ ...prev, ...u }))} sizeClass="w-28 h-28" roundedClass="rounded-3xl" />
+                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Tap the pencil to change your photo</p>
                     </div>
 
                     <div className="space-y-6">
                         {/* Input Group */}
                         <div className="space-y-2">
-                            <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">Shop Name</label>
+                            <FieldLabel className="text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1" required hint={"The name of your shop or workshop, shown to customers and admins."}>Shop Name</FieldLabel>
                             <input 
                                 type="text" 
                                 value={formData.shopName}
@@ -111,7 +114,7 @@ const EditProfile = () => {
                         </div>
 
                         <div className="space-y-2">
-                            <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">Owner Name</label>
+                            <FieldLabel className="text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1" required hint={"The full name of the shop owner."}>Owner Name</FieldLabel>
                             <input 
                                 type="text" 
                                 value={formData.ownerName}
@@ -121,7 +124,20 @@ const EditProfile = () => {
                         </div>
 
                         <div className="space-y-2">
-                            <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">Email Address</label>
+                            <FieldLabel hint="Optional." className="text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">Gender</FieldLabel>
+                            <ThemedSelect
+  testId="gender-select"
+  ariaLabel="Gender"
+  value={formData.gender}
+  onChange={(gender) => setFormData({ ...formData, gender })}
+  options={GENDER_OPTIONS}
+  placeholder="Select gender"
+  className="w-full bg-slate-50 border border-slate-100 p-4 rounded-2xl focus:bg-white outline-none transition-all font-semibold"
+/>
+                        </div>
+
+                        <div className="space-y-2">
+                            <FieldLabel className="text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1" hint={"Optional. Used for invoices and account updates."}>Email Address</FieldLabel>
                             <input 
                                 type="email" 
                                 value={formData.email}
@@ -131,7 +147,7 @@ const EditProfile = () => {
                         </div>
 
                         <div className="space-y-2">
-                            <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1">Phone Number</label>
+                            <FieldLabel className="text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1" hint={"This is your login number, so it cannot be changed here."}>Phone Number</FieldLabel>
                             <div className="relative">
                                 <input 
                                     type="tel" 
@@ -145,17 +161,17 @@ const EditProfile = () => {
                     </div>
                 </div>
 
-                <div className="mt-8">
+                <StickyCta>
                     <motion.button
                         whileTap={{ scale: 0.98 }}
                         onClick={handleSave}
                         disabled={isSaving}
-                        className="w-full py-5 rounded-2xl bg-[#3D5AFE] text-white font-bold text-lg shadow-xl shadow-[#3D5AFE]/20 flex items-center justify-center gap-3 hover:bg-[#304FFE] transition-all disabled:opacity-60"
+                        className="w-full py-3.5 rounded-2xl bg-[#3D5AFE] text-white font-bold text-base shadow-xl shadow-[#3D5AFE]/20 flex items-center justify-center gap-3 hover:bg-[#304FFE] transition-all disabled:opacity-60"
                     >
                         <span>{isSaving ? 'Saving…' : 'Save Changes'}</span>
                         <span className="material-symbols-outlined text-[20px]">check</span>
                     </motion.button>
-                </div>
+                </StickyCta>
             </motion.main>
         </div>
     );

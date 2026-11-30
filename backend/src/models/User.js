@@ -77,7 +77,9 @@ const userSchema = new mongoose.Schema({
                 enum: ['pending', 'approved', 'rejected', 'offered'],
                 default: 'pending'
             },
-            rejectionReason: { type: String, default: '' }
+            rejectionReason: { type: String, default: '' },
+            adminMessage: { type: String, default: '' },
+            requestedAt: { type: Date }
         }]
     },
     location: {
@@ -173,6 +175,7 @@ const userSchema = new mongoose.Schema({
     isOnline: { type: Boolean, default: false },
     fcmToken: { type: String, default: '' },
     image: { type: String, default: '' },
+    gender: { type: String, enum: ['', 'Male', 'Female'], default: '' },
 
     // DRAFT CART FOR PERSISTENCE
     draftCart: {

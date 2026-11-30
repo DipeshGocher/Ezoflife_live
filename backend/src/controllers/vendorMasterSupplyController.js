@@ -1,4 +1,5 @@
 import { filterCondition, textFilter, priceFilter } from '../utils/queryFilters.js';
+import { exactCaseInsensitive } from '../utils/escapeRegex.js';
 import VendorMasterSupply from '../models/VendorMasterSupply.js';
 import VendorSupplyCategory from '../models/VendorSupplyCategory.js';
 import SupplierApplication from '../models/SupplierApplication.js';
@@ -55,7 +56,7 @@ const populateDeliveryFrequencies = async (supplies) => {
         if (supplyObj.supplierId && supplyObj.supplierId !== '-') {
             // Check if there is an admin template with the same materialName
             const templateItem = await VendorMasterSupply.findOne({ 
-                materialName: { $regex: new RegExp(`^${supplyObj.materialName.trim()}$`, 'i') }, 
+                materialName: { $regex: exactCaseInsensitive(supplyObj.materialName) }, 
                 supplierId: '-' 
             });
 
@@ -137,10 +138,11 @@ export const vendorMasterSupplyController = {
             } else if (categoryName && subCategoryName) {
                 const mainCat = categoryName.trim();
                 const subCat = subCategoryName.trim();
-                
+
+                // Literal (escaped) match: names like "Soap (Bar)" or "C++" must not be parsed as regex.
                 category = await VendorSupplyCategory.findOne({
-                    mainCategory: { $regex: new RegExp(`^${mainCat}$`, 'i') },
-                    subCategory: { $regex: new RegExp(`^${subCat}$`, 'i') }
+                    mainCategory: { $regex: exactCaseInsensitive(mainCat) },
+                    subCategory: { $regex: exactCaseInsensitive(subCat) }
                 });
                 
                 if (!category) {
@@ -422,8 +424,8 @@ export const vendorMasterSupplyController = {
                         category = await VendorSupplyCategory.findById(itemData.categoryId);
                     } else if (itemData.mainCategory && itemData.subCategory) {
                         category = await VendorSupplyCategory.findOne({
-                            mainCategory: { $regex: new RegExp(`^${itemData.mainCategory}$`, 'i') },
-                            subCategory: { $regex: new RegExp(`^${itemData.subCategory}$`, 'i') }
+                            mainCategory: { $regex: exactCaseInsensitive(itemData.mainCategory) },
+                            subCategory: { $regex: exactCaseInsensitive(itemData.subCategory) }
                         });
                     }
 
@@ -434,7 +436,7 @@ export const vendorMasterSupplyController = {
 
                     // Check for duplicate materialName under same category
                     const exists = await VendorMasterSupply.findOne({
-                        materialName: { $regex: new RegExp(`^${itemData.materialName}$`, 'i') },
+                        materialName: { $regex: exactCaseInsensitive(itemData.materialName) },
                         categoryId: category._id
                     });
 

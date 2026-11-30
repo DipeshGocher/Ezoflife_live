@@ -26,7 +26,9 @@ router.post('/verify-platform-fee', verifyUser, (req, res, next) => req.account.
 
 // Wildcard routes last.
 router.get('/:id', verifyUser, requireB2BOrder(), b2bController.getB2BOrderById);
+router.get('/:id/fee-checkout', verifyUser, requireB2BOrder({ vendorOnly: true }), b2bController.getFeeCheckout);
 router.patch('/:id/status', verifyUser, requireB2BOrder({ claim: true }), b2bController.updateB2BStatus);
+router.post('/:id/reject', verifyUser, requireB2BOrder(), b2bController.rejectB2BOrder);
 router.post('/:id/verify-otp', verifyUser, requireB2BOrder(), b2bController.verifyDeliveryOtp);
 router.patch('/:id/delivery-date', verifyUser, requireB2BOrder(), b2bController.updateB2BDeliveryDate);
 router.patch('/:id/release', verifyAdmin, requireB2BOrder(), b2bController.releaseSupplierPayment);

@@ -159,7 +159,17 @@ const AdminLogin = () => {
                 </motion.div>
 
                 {apiError && (
-                  <p className="text-[10px] text-error font-black text-center mt-2 animate-pulse">{apiError}</p>
+                  <>
+                    <p className="text-[10px] text-error font-black text-center mt-2 animate-pulse">{apiError}</p>
+                    <button
+                      type="button"
+                      data-testid="retry-otp"
+                      onClick={() => { setApiError(''); setLastRequestedPhone(''); }}
+                      className="mx-auto mt-2 block text-[10px] font-black uppercase tracking-widest text-primary underline"
+                    >
+                      Try again
+                    </button>
+                  </>
                 )}
               </div>
             </div>

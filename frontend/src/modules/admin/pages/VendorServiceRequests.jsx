@@ -1,7 +1,6 @@
 import { matchesFilter } from '../utils/filters';
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
 import React, { useEffect, useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   ClipboardList, 
@@ -12,8 +11,7 @@ import {
   AlertTriangle,
   FolderOpen,
   FileText,
-  ChevronDown,
-  Plus
+  ChevronDown
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
@@ -22,7 +20,6 @@ import PageHeader from '../components/common/PageHeader';
 import FilterField from "../components/common/FilterLabel";
 
 export default function VendorServiceRequests() {
-  const navigate = useNavigate();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(null);
@@ -429,7 +426,6 @@ export default function VendorServiceRequests() {
                       {/* Actions */}
                       <td className="px-6 py-5">
                         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                          {req.hasMasterService ? (
                             <>
                               <button
                                 disabled={isProcessing !== null}
@@ -460,23 +456,6 @@ export default function VendorServiceRequests() {
                                 Approve
                               </button>
                             </>
-                          ) : (
-                            <button
-                              onClick={() => navigate('/admin/master-services', { 
-                                state: { 
-                                  openCreate: true, 
-                                  itemName: req.name, 
-                                  basePrice: req.basePrice, 
-                                  description: req.description 
-                                } 
-                              })}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-600 hover:bg-amber-500 hover:text-white text-[9px] font-black uppercase tracking-wider border border-amber-200/80 transition-all shadow-sm active:scale-95 cursor-pointer group"
-                              title="Click to create Master Service & Category for this request"
-                            >
-                              <Plus className="w-3.5 h-3.5 text-amber-500 group-hover:text-white group-hover:rotate-90 transition-transform" />
-                              <span>Setup Category/Service First</span>
-                            </button>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -550,6 +529,11 @@ export default function VendorServiceRequests() {
               {/* Service Context Info */}
               <div className="p-4 bg-slate-50 border border-slate-100 rounded-xl space-y-1">
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Service Details</p>
+                {modalData.type === 'approved' && (
+                  <p data-testid="approve-note" className="text-[10px] font-bold text-emerald-600 normal-case tracking-normal">
+                    Approving adds this service to the catalogue for every vendor and notifies them all.
+                  </p>
+                )}
                 <div className="flex justify-between text-xs font-black text-slate-800">
                   <span className="uppercase">{modalData.serviceName}</span>
                   <span className="tabular-nums text-slate-900">₹{modalData.basePrice}</span>

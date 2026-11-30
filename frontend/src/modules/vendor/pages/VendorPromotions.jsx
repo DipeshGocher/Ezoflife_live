@@ -1,4 +1,5 @@
 import { appDialog } from '../../../shared/stores/appDialogStore';
+import FieldLabel from '../../../shared/components/FieldLabel';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -97,17 +98,17 @@ const VendorPromotions = () => {
                         <form onSubmit={handleCreatePromo} className="space-y-4">
                             <div className="space-y-4">
                                 <div className="space-y-1">
-                                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Campaign Title</label>
+                                    <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1" required hint={"A short name for the offer that customers will see."}>Campaign Title</FieldLabel>
                                     <input placeholder="e.g. Festive Diwali Discount" value={promoForm.title} onChange={e => setPromoForm({...promoForm, title: e.target.value})} className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold outline-none focus:bg-white focus:ring-2 ring-primary/10 transition-all" required />
                                 </div>
                                 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1">
-                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Promo Code</label>
+                                        <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1" required hint={"The code customers type at checkout, for example SAVE50."}>Promo Code</FieldLabel>
                                         <input placeholder="e.g. SAVE50" value={promoForm.code} onChange={e => setPromoForm({...promoForm, code: e.target.value.toUpperCase()})} className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold outline-none focus:bg-white focus:ring-2 ring-primary/10 transition-all" required />
                                     </div>
                                     <div className="space-y-1">
-                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Discount Type</label>
+                                        <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1" required hint={"Percentage takes a percent off the bill; Flat takes a fixed rupee amount off."}>Discount Type</FieldLabel>
                                         <select value={promoForm.discountType} onChange={e => setPromoForm({...promoForm, discountType: e.target.value})} className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold outline-none focus:bg-white focus:ring-2 ring-primary/10 transition-all">
                                             <option value="Percentage">% Percentage Off</option>
                                             <option value="Flat">Flat ₹ Amount Off</option>
@@ -121,13 +122,13 @@ const VendorPromotions = () => {
                                         <input placeholder="0" type="number" value={promoForm.discountValue} onChange={e => setPromoForm({...promoForm, discountValue: e.target.value})} className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold outline-none focus:bg-white focus:ring-2 ring-primary/10 transition-all" required />
                                     </div>
                                     <div className="space-y-1">
-                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Min Order ₹</label>
+                                        <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1" hint={"The smallest bill amount on which the code works. Leave 0 for no minimum."}>Min Order ₹</FieldLabel>
                                         <input placeholder="500" type="number" value={promoForm.minOrderValue} onChange={e => setPromoForm({...promoForm, minOrderValue: e.target.value})} className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold outline-none focus:bg-white focus:ring-2 ring-primary/10 transition-all" required />
                                     </div>
                                 </div>
 
                                 <div className="space-y-1">
-                                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Expiry Date</label>
+                                    <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1" required hint={"The last day the code can be used."}>Expiry Date</FieldLabel>
                                     <input type="date" value={promoForm.expiryDate} onChange={e => setPromoForm({...promoForm, expiryDate: e.target.value})} className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold outline-none focus:bg-white focus:ring-2 ring-primary/10 transition-all" required />
                                 </div>
                             </div>

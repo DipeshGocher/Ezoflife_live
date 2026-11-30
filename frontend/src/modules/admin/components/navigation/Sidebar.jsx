@@ -38,7 +38,7 @@ import {
     X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { adminApi } from '../../../../lib/api';
+import { adminApi, ADMIN_COUNTS_CHANGED_EVENT } from '../../../../lib/api';
 
 const navItems = [
     {
@@ -280,7 +280,12 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, isMobileOpen, set
         };
         fetchCounts();
         const interval = setInterval(fetchCounts, 15000);
-        return () => clearInterval(interval);
+        // an admin reply or status change settles the bubble now, not at the next poll
+        window.addEventListener(ADMIN_COUNTS_CHANGED_EVENT, fetchCounts);
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener(ADMIN_COUNTS_CHANGED_EVENT, fetchCounts);
+        };
     }, []);
 
     const getBadgeCount = (label) => {

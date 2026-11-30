@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import FieldLabel from '../../../shared/components/FieldLabel';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { jobApi } from '../../../lib/api';
@@ -568,7 +569,7 @@ const CareersPage = () => {
                             <form onSubmit={handleApply} className="space-y-5">
                                 <div className="space-y-4">
                                     <div className="space-y-1">
-                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-4">Full Name</label>
+                                        <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-4" required>Full Name</FieldLabel>
                                         <input 
                                             required
                                             value={applyForm.applicantName}
@@ -579,7 +580,7 @@ const CareersPage = () => {
                                     </div>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="space-y-1">
-                                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-4">Email Address</label>
+                                            <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-4" required>Email Address</FieldLabel>
                                             <input 
                                                 required
                                                 type="email"
@@ -590,7 +591,7 @@ const CareersPage = () => {
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-4">Phone Number</label>
+                                            <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-4" required>Phone Number</FieldLabel>
                                             <input 
                                                 required
                                                 value={applyForm.applicantPhone}
@@ -601,7 +602,7 @@ const CareersPage = () => {
                                         </div>
                                     </div>
                                     <div className="space-y-1">
-                                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-4">Upload Resume (PDF/JPG)</label>
+                                        <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-4" required>Upload Resume (PDF/JPG)</FieldLabel>
                                         <div className="relative">
                                             <input 
                                                 required

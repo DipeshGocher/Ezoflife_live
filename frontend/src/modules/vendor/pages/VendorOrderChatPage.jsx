@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ticketApi, orderApi, mediaApi } from "../../../lib/api";
 import io from "socket.io-client";
 import toast from "react-hot-toast";
+import useSupportBadgeStore from "../../../shared/stores/supportBadgeStore";
 
 const ISSUE_CATEGORIES = [
   {
@@ -183,6 +184,8 @@ export default function VendorOrderChatPage() {
         attachments,
       });
       setMessage("");
+      // Replying is the action that clears this order's support bubble.
+      useSupportBadgeStore.getState().refresh();
     } catch (err) {
       console.error("Failed to send vendor issue message:", err);
       toast.error(err?.message || "Failed to send message");

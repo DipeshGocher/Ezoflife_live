@@ -1,10 +1,12 @@
 import BrandLogo from '../../../shared/components/BrandLogo.jsx';
+import FieldLabel, { RequiredLegend } from '../../../shared/components/FieldLabel';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { vendorMasterSupplyApi, vendorSupplyCategoryApi, mediaApi, supplierServiceZoneApi } from '../../../lib/api';
 import toast from 'react-hot-toast';
 import { Loader2 } from 'lucide-react';
+import { resolveProductTaxonomy, missingProductFields } from '../utils/productForm';
 
 const SupplierMySupplies = () => {
     const navigate = useNavigate();
@@ -258,16 +260,16 @@ const SupplierMySupplies = () => {
     const handleCreateSubmit = async (e) => {
         e.preventDefault();
         
-        const finalProductName = selectedProductOption === 'Other' ? customProductName : selectedProductOption;
-        const finalCategory = selectedProductOption === 'Other' 
-            ? customCategoryName 
-            : (selectedCategoryOption === 'Other' ? customCategoryName : selectedCategoryOption);
-        const finalSubCategory = selectedProductOption === 'Other' 
-            ? customSubCategoryName 
-            : ((selectedCategoryOption === 'Other' || selectedSubCategoryOption === 'Other') ? customSubCategoryName : selectedSubCategoryOption);
+        const resolved = resolveProductTaxonomy({
+            selectedProductOption, customProductName,
+            selectedCategoryOption, customCategoryName,
+            selectedSubCategoryOption, customSubCategoryName,
+        });
+        const { product: finalProductName, category: finalCategory, subCategory: finalSubCategory } = resolved;
 
-        if (!finalProductName || !finalCategory || !finalSubCategory || !createForm.wholesaleRate) {
-            toast.error('Please fill all required fields');
+        const missing = missingProductFields(resolved, createForm.wholesaleRate);
+        if (missing.length > 0) {
+            toast.error(`Please fill: ${missing.join(', ')}`);
             return;
         }
 
@@ -780,7 +782,7 @@ const SupplierMySupplies = () => {
                           initial={{ opacity: 0, scale: 0.95, y: 20 }}
                           animate={{ opacity: 1, scale: 1, y: 0 }}
                           exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                          className="bg-white w-full max-w-lg rounded-[2.5rem] p-8 shadow-2xl border border-slate-100 flex flex-col space-y-6 overflow-hidden relative text-left"
+                          className="bg-white w-full max-w-lg rounded-[2.5rem] p-8 shadow-2xl border border-slate-100 flex flex-col space-y-4 overflow-hidden relative text-left max-h-full"
                         >
                             {/* Close Button */}
                             <button 
@@ -795,9 +797,9 @@ const SupplierMySupplies = () => {
                                 <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">MODIFY YOUR PRODUCT CONFIGURATIONS</p>
                             </div>
                            
-                            <div className="space-y-4 text-left max-h-[60vh] overflow-y-auto custom-scrollbar pr-1">
+                            <div className="space-y-4 text-left flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1">
                                 <div className="space-y-1.5 text-left">
-                                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">PRODUCT NAME (NON-EDITABLE)</label>
+                                    <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The product name is fixed after approval. To change it, create a new product."}>PRODUCT NAME (NON-EDITABLE)</FieldLabel>
                                     <input 
                                         type="text" 
                                         disabled 
@@ -808,7 +810,7 @@ const SupplierMySupplies = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">CATEGORY</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The main category of the product. Choose \"Other\" to request a new category."}>CATEGORY</FieldLabel>
                                         <select
                                           value={editForm.categoryId}
                                           onChange={(e) => setEditForm({...editForm, categoryId: e.target.value})}
@@ -823,7 +825,7 @@ const SupplierMySupplies = () => {
                                         </select>
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">SUB CATEGORY</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"A more specific group inside the category."}>SUB CATEGORY</FieldLabel>
                                         <input 
                                             type="text" 
                                             disabled 
@@ -838,7 +840,7 @@ const SupplierMySupplies = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">BRAND</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The brand or maker of the product. Use \"Generic\" if it has none."}>BRAND</FieldLabel>
                                         <input 
                                           type="text"
                                           value={editForm.brand}
@@ -847,7 +849,7 @@ const SupplierMySupplies = () => {
                                         />
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">HSN CODE</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Harmonized System (HSN) code printed on GST invoices, usually 4 to 8 digits. Ask your accountant if unsure."}>HSN CODE</FieldLabel>
                                         <input 
                                           type="text"
                                           value={editForm.hsnCode}
@@ -859,7 +861,7 @@ const SupplierMySupplies = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">GST PERCENTAGE (%)</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The GST rate charged on this product, for example 5, 12 or 18."}>GST PERCENTAGE (%)</FieldLabel>
                                         <select
                                           value={editForm.gst}
                                           onChange={(e) => setEditForm({...editForm, gst: e.target.value})}
@@ -873,7 +875,7 @@ const SupplierMySupplies = () => {
                                         </select>
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">AVAILABLE STOCK</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"How many units you currently have ready to supply."}>AVAILABLE STOCK</FieldLabel>
                                         <input 
                                           type="text"
                                           value={editForm.quantity}
@@ -886,7 +888,7 @@ const SupplierMySupplies = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">WHOLESALE RATE (₹)</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"The price per unit that vendors pay you, before GST."}>WHOLESALE RATE (₹)</FieldLabel>
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                             <input 
@@ -898,7 +900,7 @@ const SupplierMySupplies = () => {
                                         </div>
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">UNIT COST FOR PROFIT (₹)</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"What one unit costs you. Used only to work out your profit; vendors never see it."}>UNIT COST FOR PROFIT (₹)</FieldLabel>
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                             <input
@@ -911,7 +913,7 @@ const SupplierMySupplies = () => {
                                         </div>
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">BULK DISCOUNT (%)</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The discount given to vendors who order at least the minimum bulk quantity."}>BULK DISCOUNT (%)</FieldLabel>
                                         <input 
                                           type="number"
                                           value={editForm.bulkDiscount}
@@ -923,7 +925,7 @@ const SupplierMySupplies = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">MIN BULK QTY</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The smallest order quantity (in units) that earns the bulk discount."}>MIN BULK QTY</FieldLabel>
                                         <input 
                                           type="number"
                                           value={editForm.bulkThreshold}
@@ -932,7 +934,7 @@ const SupplierMySupplies = () => {
                                         />
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">MOV FOR FREE DELIVERY (₹)</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Minimum order value for free delivery. When a vendor's order from you reaches this amount, delivery is free and they see \"Free Delivery Unlocked\". Enter 0 if you never offer free delivery."}>MOV FOR FREE DELIVERY (₹)</FieldLabel>
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                             <input 
@@ -947,7 +949,7 @@ const SupplierMySupplies = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">DELIVERY FREQUENCY</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"How often you can deliver this product to vendors."}>DELIVERY FREQUENCY</FieldLabel>
                                         <input 
                                           type="text"
                                           value={editForm.deliveryFrequency}
@@ -956,7 +958,7 @@ const SupplierMySupplies = () => {
                                         />
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">STATUS</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Active products can be ordered by vendors. Choose Inactive to pause the product."}>STATUS</FieldLabel>
                                         <select
                                           value={editForm.isActive}
                                           onChange={(e) => setEditForm({...editForm, isActive: e.target.value})}
@@ -969,7 +971,7 @@ const SupplierMySupplies = () => {
                                 </div>
 
                                 <div className="space-y-1.5 text-left">
-                                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">PRODUCT DESCRIPTION</label>
+                                    <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Short details that help vendors choose: pack size, contents, quality."}>PRODUCT DESCRIPTION</FieldLabel>
                                     <textarea 
                                       value={editForm.description}
                                       onChange={(e) => setEditForm({...editForm, description: e.target.value})}
@@ -980,7 +982,7 @@ const SupplierMySupplies = () => {
                                 </div>
 
                                 <div className="space-y-1.5 text-left">
-                                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">PRODUCT IMAGES</label>
+                                    <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Clear JPG or PNG photos of the product so vendors know what they will receive."}>PRODUCT IMAGES</FieldLabel>
                                     <div className="flex flex-wrap gap-3 p-4 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
                                         {editForm.images && editForm.images.map((url, idx) => (
                                             <div key={idx} className="relative w-16 h-16 group border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
@@ -1015,7 +1017,7 @@ const SupplierMySupplies = () => {
                                     </div>
                                 </div>
 
-                                <div className="flex gap-3 pt-4">
+                                <div className="flex gap-3 pt-3 pb-1 sticky bottom-0 bg-white" data-testid="edit-product-cta">
                                     <button 
                                       type="button"
                                       onClick={() => setEditingSupply(null)}
@@ -1051,7 +1053,7 @@ const SupplierMySupplies = () => {
                           initial={{ opacity: 0, scale: 0.95, y: 20 }}
                           animate={{ opacity: 1, scale: 1, y: 0 }}
                           exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                          className="bg-white w-full max-w-lg rounded-[2.5rem] p-8 shadow-2xl border border-slate-100 flex flex-col space-y-6 overflow-hidden relative text-left"
+                          className="bg-white w-full max-w-lg rounded-[2.5rem] p-8 shadow-2xl border border-slate-100 flex flex-col space-y-4 overflow-hidden relative text-left max-h-full"
                         >
                             {/* Close Button */}
                             <button 
@@ -1066,9 +1068,10 @@ const SupplierMySupplies = () => {
                                 <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">SUBMIT CUSTOM PRODUCT FOR ADMIN APPROVAL</p>
                             </div>
                           
-                            <form onSubmit={handleCreateSubmit} className="space-y-4 text-left max-h-[60vh] overflow-y-auto custom-scrollbar pr-1">
+                            <form onSubmit={handleCreateSubmit} className="space-y-4 text-left flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1">
+                                <RequiredLegend />
                                 <div className="space-y-1.5 text-left font-sans">
-                                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">PRODUCT NAME</label>
+                                    <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"Pick a catalogue product, or choose \"Other\" to submit a brand-new product for admin approval."}>PRODUCT NAME</FieldLabel>
                                     <select 
                                         required
                                         value={selectedProductOption}
@@ -1097,14 +1100,15 @@ const SupplierMySupplies = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left font-sans">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">CATEGORY</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"The main category of the product. Choose \"Other\" to request a new category."}>CATEGORY</FieldLabel>
                                         <select
                                             required
                                             value={selectedCategoryOption}
                                             onChange={(e) => {
                                                 const val = e.target.value;
                                                 setSelectedCategoryOption(val);
-                                                setSelectedSubCategoryOption('');
+                                                // A brand-new category has no existing sub-categories: go straight to the custom box.
+                                                setSelectedSubCategoryOption(val === 'Other' ? 'Other' : '');
                                                 setCustomSubCategoryName('');
                                             }}
                                             className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all cursor-pointer"
@@ -1129,7 +1133,7 @@ const SupplierMySupplies = () => {
                                         )}
                                     </div>
                                     <div className="space-y-1.5 text-left font-sans">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">SUB CATEGORY</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"A more specific group inside the category."}>SUB CATEGORY</FieldLabel>
                                         <select
                                             required
                                             value={selectedSubCategoryOption}
@@ -1162,7 +1166,7 @@ const SupplierMySupplies = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">BRAND</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The brand or maker of the product. Use \"Generic\" if it has none."}>BRAND</FieldLabel>
                                         <input 
                                             type="text"
                                             value={createForm.brand}
@@ -1172,7 +1176,7 @@ const SupplierMySupplies = () => {
                                         />
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">HSN CODE</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Harmonized System (HSN) code printed on GST invoices, usually 4 to 8 digits. Ask your accountant if unsure."}>HSN CODE</FieldLabel>
                                         <input 
                                             type="text"
                                             value={createForm.hsnCode}
@@ -1185,7 +1189,7 @@ const SupplierMySupplies = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">GST PERCENTAGE (%)</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The GST rate charged on this product, for example 5, 12 or 18."}>GST PERCENTAGE (%)</FieldLabel>
                                         <select
                                             value={createForm.gst}
                                             onChange={(e) => setCreateForm({...createForm, gst: e.target.value})}
@@ -1199,7 +1203,7 @@ const SupplierMySupplies = () => {
                                         </select>
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">AVAILABLE STOCK</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"How many units you currently have ready to supply."}>AVAILABLE STOCK</FieldLabel>
                                         <input 
                                             type="text"
                                             value={createForm.quantity}
@@ -1212,7 +1216,7 @@ const SupplierMySupplies = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">WHOLESALE RATE (₹)</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"The price per unit that vendors pay you, before GST."}>WHOLESALE RATE (₹)</FieldLabel>
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                             <input 
@@ -1227,7 +1231,7 @@ const SupplierMySupplies = () => {
                                         </div>
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">UNIT COST FOR PROFIT (₹)</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"What one unit costs you. Used only to work out your profit; vendors never see it."}>UNIT COST FOR PROFIT (₹)</FieldLabel>
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                             <input
@@ -1241,7 +1245,7 @@ const SupplierMySupplies = () => {
                                         </div>
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">BULK DISCOUNT (%)</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The discount given to vendors who order at least the minimum bulk quantity."}>BULK DISCOUNT (%)</FieldLabel>
                                         <input 
                                             type="number"
                                             min="0"
@@ -1255,7 +1259,7 @@ const SupplierMySupplies = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">MIN BULK QTY</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The smallest order quantity (in units) that earns the bulk discount."}>MIN BULK QTY</FieldLabel>
                                         <input 
                                             type="number"
                                             min="0"
@@ -1266,7 +1270,7 @@ const SupplierMySupplies = () => {
                                         />
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">MOV FOR FREE DELIVERY (₹)</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Minimum order value for free delivery. When a vendor's order from you reaches this amount, delivery is free and they see \"Free Delivery Unlocked\". Enter 0 if you never offer free delivery."}>MOV FOR FREE DELIVERY (₹)</FieldLabel>
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                             <input 
@@ -1283,7 +1287,7 @@ const SupplierMySupplies = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">DELIVERY FREQUENCY</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"How often you can deliver this product to vendors."}>DELIVERY FREQUENCY</FieldLabel>
                                         <input 
                                             type="text"
                                             value={createForm.deliveryFrequency}
@@ -1293,7 +1297,7 @@ const SupplierMySupplies = () => {
                                         />
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">STATUS</label>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Active products can be ordered by vendors. Choose Inactive to pause the product."}>STATUS</FieldLabel>
                                         <select
                                             value={createForm.isActive}
                                             onChange={(e) => setCreateForm({...createForm, isActive: e.target.value})}
@@ -1306,7 +1310,7 @@ const SupplierMySupplies = () => {
                                 </div>
 
                                 <div className="space-y-1.5 text-left">
-                                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">PRODUCT DESCRIPTION</label>
+                                    <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Short details that help vendors choose: pack size, contents, quality."}>PRODUCT DESCRIPTION</FieldLabel>
                                     <textarea 
                                         value={createForm.description}
                                         onChange={(e) => setCreateForm({...createForm, description: e.target.value})}
@@ -1317,7 +1321,7 @@ const SupplierMySupplies = () => {
                                 </div>
 
                                 <div className="space-y-1.5 text-left">
-                                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">PRODUCT IMAGES</label>
+                                    <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Clear JPG or PNG photos of the product so vendors know what they will receive."}>PRODUCT IMAGES</FieldLabel>
                                     <div className="flex flex-wrap gap-3 p-4 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
                                         {createForm.images && createForm.images.map((url, idx) => (
                                             <div key={idx} className="relative w-16 h-16 group border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
@@ -1352,7 +1356,7 @@ const SupplierMySupplies = () => {
                                     </div>
                                 </div>
 
-                                <div className="pt-4">
+                                <div className="pt-3 pb-1 sticky bottom-0 bg-white" data-testid="create-product-cta">
                                     <button 
                                         type="submit"
                                         disabled={creatingSupply}
@@ -1390,8 +1394,8 @@ const SupplierMySupplies = () => {
                     whileHover={{ scale: 1.05 }}
                     className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden cursor-pointer border border-slate-200"
                 >
-                    {user.avatar ? (
-                        <img src={user.avatar} alt="Profile" className="w-full h-full object-cover" />
+                    {(user.image || user.avatar) ? (
+                        <img src={user.image || user.avatar} alt="Profile" className="w-full h-full object-cover" />
                     ) : (
                         <span className="material-symbols-outlined text-slate-500 text-[20px]">person</span>
                     )}

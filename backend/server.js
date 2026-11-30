@@ -22,11 +22,10 @@ import morgan from 'morgan';
 import http from 'http';
 import fs from 'fs';
 
-const logToFile = (msg) => {
-    try {
-        fs.appendFileSync('./REAL_USER_DEBUG.log', `${new Date().toISOString()} - ${msg}\n`);
-    } catch (e) {}
-};
+// Appended through a stream: the old appendFileSync blocked the event loop on every single request.
+const debugLog = fs.createWriteStream('./REAL_USER_DEBUG.log', { flags: 'a' });
+debugLog.on('error', () => {});
+const logToFile = (msg) => { debugLog.write(`${new Date().toISOString()} - ${msg}\n`); };
 
 // Route imports
 import authRoutes from './src/routes/authRoutes.js';
@@ -45,6 +44,7 @@ import mediaRoutes from './src/routes/mediaRoutes.js';
 import partnershipRoutes from './src/routes/partnershipRoutes.js';
 import promotionRoutes from './src/routes/promotionRoutes.js';
 import b2bOrderRoutes from './src/routes/b2bOrderRoutes.js';
+import recurringSupplyRoutes from './src/routes/recurringSupplyRoutes.js';
 import masterServiceRoutes from './src/routes/masterServiceRoutes.js';
 import adRoutes from './src/routes/adRoutes.js';
 import logisticsRoutes from './src/routes/logisticsRoutes.js';
@@ -69,6 +69,7 @@ import { getSystemConfig, updateSystemConfig } from './src/controllers/adminCont
 import { initPickupScheduler } from './src/jobs/pickupScheduler.js';
 import { startOrderAggregationJob } from './src/jobs/orderAggregationJob.js';
 import { startPaymentReconciler } from './src/jobs/paymentReconciler.js';
+import { startRecurringSupplyJob } from './src/jobs/recurringSupplyJob.js';
 import { handleRazorpayWebhook, reconcilePaymentsNow } from './src/controllers/razorpayWebhookController.js';
 import { initSocket } from './src/socket.js';
 
@@ -82,6 +83,7 @@ initSocket(server);
 initPickupScheduler();
 startOrderAggregationJob();
 startPaymentReconciler();
+startRecurringSupplyJob();
 
 // Middleware
 const allowedOrigins = getAllowedOrigins();
@@ -112,7 +114,8 @@ app.use(cors({
             callback(new Error('Not allowed by CORS'));
         }
     },
-    credentials: true
+    credentials: true,
+    maxAge: 86400 // let the browser reuse the preflight answer for a day
 }));
 // Keep the exact bytes of each JSON body: Razorpay webhook signatures are
 // computed over the raw payload, not over re-serialised JSON.
@@ -120,8 +123,20 @@ app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(morgan('dev'));
 app.use('/uploads', express.static('uploads'));
 
+// Cheap liveness probe. The apps call it as soon as they open, so a sleeping server and its database
+// connection are already awake by the time someone types a phone number. ?deep=1 also pings the database.
+app.get('/api/health', async (req, res) => {
+    const dbReady = mongoose.connection.readyState === 1;
+    let dbPing = null;
+    if (req.query.deep && dbReady) {
+        try { await mongoose.connection.db.admin().ping(); dbPing = true; } catch { dbPing = false; }
+    }
+    res.set('Cache-Control', 'no-store').json({ status: 'ok', db: dbReady, dbPing, uptime: Math.round(process.uptime()) });
+});
+
 // Global Traffic Monitor
 app.use((req, res, next) => {
+    if (req.method === 'OPTIONS' || req.path === '/api/health') return next();
     const logMsg = `📡 [TRAFFIC] ${new Date().toLocaleTimeString()} | ${req.method} ${req.url}`;
     console.log(logMsg);
     logToFile(logMsg);
@@ -177,6 +192,7 @@ app.use('/api/jobs', jobRoutes);
 app.use('/api/partnerships', partnershipRoutes);
 console.log('🛠️ [DEBUG] Loading B2B Order Routes...', typeof b2bOrderRoutes);
 app.use('/api/b2b-orders', b2bOrderRoutes);
+app.use('/api/recurring-supply', recurringSupplyRoutes);
 app.use('/api/ads', adRoutes);
 app.use('/api/logistics', logisticsRoutes);
 app.use('/api/categories', categoryRoutes);
@@ -206,10 +222,21 @@ mongoose.connection.on('reconnected', () => {
 });
 mongoose.connect(MONGODB_URI, {
     serverSelectionTimeoutMS: 8000, // fail fast instead of hanging the default 30s when a shard is briefly unreachable
-    socketTimeoutMS: 20000
+    socketTimeoutMS: 20000,
+    maxPoolSize: 20,
+    minPoolSize: 2, // keep a couple of connections open, so the first login after a quiet spell does not pay for a new one
+    maxIdleTimeMS: 5 * 60 * 1000
 })
     .then(async () => {
         console.log('✅ Connected to MongoDB');
+        // Older support tickets pre-date the notification bubbles: work out who owes the next reply, once.
+        try {
+            const { backfillTicketMarkers } = await import('./src/services/ticketBackfill.js');
+            const filled = await backfillTicketMarkers();
+            if (filled.awaitingFilled || filled.userTypeFixed) console.log('🔔 [TICKETS] Backfilled bubble markers:', filled);
+        } catch (err) {
+            console.error('❌ [TICKETS] Could not backfill bubble markers:', err.message);
+        }
         try {
             // Seed Role Templates
             const RoleTemplate = (await import('./src/models/RoleTemplate.js')).default;
@@ -539,6 +566,16 @@ app.get('/', (req, res) => {
 
 // Port
 const PORT = process.env.PORT || 5002;
+// Load balancers (Render, Vercel proxies) keep idle connections for ~60s. Node's default 5s keep-alive closes them first,
+// and the next request on that connection then fails at random. Stay open longer than the proxy does.
+server.keepAliveTimeout = 65 * 1000;
+server.headersTimeout = 66 * 1000;
+// Ping the database every few minutes so Atlas does not drop the idle connection.
+if (process.env.NODE_ENV !== 'test') {
+    setInterval(() => {
+        if (mongoose.connection.readyState === 1) mongoose.connection.db.admin().ping().catch(() => {});
+    }, 4 * 60 * 1000).unref();
+}
 server.listen(PORT, () => {
     const msg = `🚀 SERVER RESTARTED AT ${new Date().toISOString()} ON PORT ${PORT}`;
     console.log(msg);

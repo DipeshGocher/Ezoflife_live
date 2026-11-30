@@ -2,6 +2,7 @@ import { appDialog } from '../../../shared/stores/appDialogStore';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import useSupportBadgeStore from '../../../shared/stores/supportBadgeStore';
 import { ticketApi } from '../../../lib/api';
 import toast from 'react-hot-toast';
 
@@ -55,6 +56,8 @@ const SupportTicketsPage = () => {
         try {
             const data = await ticketApi.getTicketDetails(tid);
             setSelectedTicket(data);
+            // Reading the conversation settles its "new reply" dot.
+            ticketApi.markSeen(tid).then(() => useSupportBadgeStore.getState().refresh());
         } catch (err) {
             console.error('Error fetching ticket details:', err);
         }

@@ -25,6 +25,7 @@ import WalkInOrderPage from "../pages/WalkInOrderPage";
 import PromotionManagerPage from "../pages/PromotionManagerPage";
 import B2BFulfillmentPage from "../pages/B2BFulfillmentPage";
 import B2BOrderHistory from "../pages/B2BOrderHistory";
+import VendorRecurringOrders from "../pages/VendorRecurringOrders";
 import VendorReviews from "../pages/VendorReviews";
 import JobManagerPage from "../pages/JobManagerPage";
 import MaterialRequestPage from "../pages/MaterialRequestPage";
@@ -100,6 +101,7 @@ const VendorRoutes = () => {
           element={<CreateJobRequisition />}
         />
         <Route path="/material-orders" element={<B2BOrderHistory />} />
+        <Route path="/recurring-orders" element={<VendorRecurringOrders />} />
         <Route path="/reviews" element={<VendorReviews />} />
         <Route path="/jobs" element={<JobManagerPage />} />
         <Route path="/product-images" element={<VendorProductImages />} />

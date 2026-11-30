@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { orderApi, logisticsApi } from "../../../lib/api";
 import { getOrderWeight } from "../../../lib/orderWeight";
+import { markProgressOrderSeen } from "../utils/orderActivity";
 
 const WEIGHABLE_STATUSES = ["RECEIVED_BY_VENDOR", "PROCESSING", "READY_FOR_DISPATCH"];
 
@@ -132,6 +133,14 @@ const OrderWeightCard = ({ order, onSaved }) => {
 const OrderDetails = () => {
   const navigate = useNavigate();
   const { id: order_Id } = useParams();
+
+  // Opening an order settles its "new" bubble on the vendor home page, however it was reached (a link, a notification...).
+  useEffect(() => {
+    try {
+      const me = JSON.parse(localStorage.getItem("vendorData") || localStorage.getItem("user") || localStorage.getItem("userData") || "{}");
+      markProgressOrderSeen(me._id || me.id || me.user?._id || me.user?.id, order_Id);
+    } catch { /* the bubble just stays until opened from the list */ }
+  }, [order_Id]);
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -756,14 +765,11 @@ const OrderDetails = () => {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-2xl bg-slate-100 overflow-hidden">
-                  <img
-                    src={
-                      order.rider.photo ||
-                      "https://api.dicebear.com/7.x/avataaars/svg?seed=Rider"
-                    }
-                    alt="Rider"
-                    className="w-full h-full object-cover"
-                  />
+                  {order.rider.photo ? (
+                    <img src={order.rider.photo} alt="Rider" className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="material-symbols-outlined text-slate-400 w-full h-full flex items-center justify-center" aria-hidden="true">two_wheeler</span>
+                  )}
                 </div>
                 <div>
                   <h4 className="text-sm font-black text-slate-900">

@@ -1,10 +1,13 @@
 import React, { useCallback, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
+import toast from 'react-hot-toast';
 import { b2bOrderApi, adminApi } from '../../../lib/api';
+import { payPlatformFee } from '../utils/payPlatformFee';
 import VendorHeader from '../components/VendorHeader';
 import B2BInvoicePrint from '../components/B2BInvoicePrint';
-import { Printer, X, FileText, ShoppingBag } from 'lucide-react';
+import VendorOrderNotice from '../components/VendorOrderNotice';
+import { Printer, X, FileText, ShoppingBag, Repeat, CreditCard } from 'lucide-react';
 
 const B2BOrderHistory = () => {
     const navigate = useNavigate();
@@ -14,6 +17,7 @@ const B2BOrderHistory = () => {
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [invoiceSettings, setInvoiceSettings] = useState({});
     const [scale, setScale] = useState(1);
+    const [payingId, setPayingId] = useState(null);
 
     const calculateScale = () => {
         const width = window.innerWidth;
@@ -41,9 +45,7 @@ const B2BOrderHistory = () => {
         } catch (err) {
             console.error('Fetch B2B Orders Error:', err);
         } finally {
-            setTimeout(() => {
-                setLoading(false);
-            }, 5000);
+            setLoading(false);
         }
     }, [vendorId]);
 
@@ -77,6 +79,21 @@ const B2BOrderHistory = () => {
             WindowPnt.print();
             WindowPnt.close();
         }, 500);
+    };
+
+    // Finish paying the platform fee of an order that is still "Awaiting Fee Payment" (abandoned checkout, or a repeat order).
+    const handlePayFee = async (order) => {
+        setPayingId(order._id);
+        try {
+            const outcome = await payPlatformFee(order, vendorData);
+            if (outcome === 'paid') toast.success('Platform fee paid. The order is confirmed.');
+            else if (outcome === 'failed') toast.error('The payment could not be confirmed. If money was deducted it will be reconciled shortly.');
+            await fetchOrders();
+        } catch (err) {
+            toast.error(err.message || 'Could not open the payment');
+        } finally {
+            setPayingId(null);
+        }
     };
 
     const openInvoice = (order) => {
@@ -118,6 +135,14 @@ const B2BOrderHistory = () => {
                 <header>
                     <h2 className="text-3xl font-black tracking-tighter text-slate-900 leading-none">Material <br/><span className="text-primary italic">Requisitions.</span></h2>
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mt-3">Track your supply chain fulfillment</p>
+                    <button
+                        type="button"
+                        data-testid="open-recurring"
+                        onClick={() => navigate('/vendor/recurring-orders')}
+                        className="mt-5 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-slate-700 shadow-sm hover:bg-slate-50"
+                    >
+                        <Repeat size={14} /> Recurring Orders
+                    </button>
                 </header>
 
                 <div className="space-y-4">
@@ -167,7 +192,14 @@ const B2BOrderHistory = () => {
                                                 <span className="material-symbols-outlined text-2xl">inventory_2</span>
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Batch ID: {order._id.slice(-8).toUpperCase()}</p>
+                                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
+                                                    Batch ID: {order._id.slice(-8).toUpperCase()}
+                                                    {order.recurringPlan && (
+                                                        <span data-testid="recurring-badge" className="ml-2 inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-[8px] text-indigo-600">
+                                                            <Repeat size={10} /> Repeat order
+                                                        </span>
+                                                    )}
+                                                </p>
                                                 <h4 className="text-xl font-black text-slate-900 tracking-tight leading-none mb-1.5 truncate pr-2">{order.items[0]?.name || 'Bulk Materials'}</h4>
                                                 <div className="flex items-center gap-2 text-slate-500">
                                                     <span className="material-symbols-outlined text-sm">local_shipping</span>
@@ -188,6 +220,8 @@ const B2BOrderHistory = () => {
                                     </div>
 
                                     <div className="space-y-6">
+
+                                        <VendorOrderNotice order={order} compact />
 
                                         {/* Nested Items Grid */}
                                         <div className="bg-slate-50 rounded-3xl p-5 space-y-3 border border-slate-100">
@@ -230,6 +264,18 @@ const B2BOrderHistory = () => {
                                             </div>
 
                                             <div className="flex items-center gap-2">
+                                                {order.status === 'PENDING_PAYMENT' && order.platformFee > 0 && order.razorpayOrderId && (
+                                                    <button
+                                                        type="button"
+                                                        data-testid="pay-fee"
+                                                        disabled={payingId === order._id}
+                                                        onClick={() => handlePayFee(order)}
+                                                        className="px-3 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-[9px] font-black uppercase tracking-[0.15em] flex items-center gap-1.5 disabled:opacity-50 transition-all"
+                                                    >
+                                                        <CreditCard size={14} />
+                                                        Pay ₹{Number(order.platformFee).toLocaleString(undefined, { maximumFractionDigits: 2 })} fee
+                                                    </button>
+                                                )}
                                                 {['Delivered', 'DELIVERED', 'Settled', 'SETTLED'].includes(order.status) && order.supplier && (
                                                     <button
                                                         onClick={() => navigate(`/vendor/material-request/track/${order._id}`)}

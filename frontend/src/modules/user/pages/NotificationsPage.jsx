@@ -2,7 +2,17 @@ import React, { useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 // eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
+import toast from 'react-hot-toast';
 import useNotificationStore from '../../../shared/stores/notificationStore';
+
+const copyPromoCode = async (code) => {
+  try {
+    await navigator.clipboard.writeText(code);
+    toast.success(`${code} copied. Apply it in your cart.`);
+  } catch {
+    toast(`Your code: ${code}`);
+  }
+};
 
 const NotificationsPage = () => {
   const navigate = useNavigate();
@@ -107,6 +117,18 @@ const NotificationsPage = () => {
                   <p className="text-[11px] font-bold text-on-surface-variant leading-relaxed uppercase tracking-tight">
                     {notif.message}
                   </p>
+                  {notif.payload?.promoCode && (
+                    <button
+                      type="button"
+                      data-testid="promo-chip"
+                      onClick={(e) => { e.stopPropagation(); copyPromoCode(notif.payload.promoCode); markAsRead(notif.id); }}
+                      className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-full border border-dashed border-primary/40 bg-primary/5 text-primary font-black text-[11px] tracking-[0.2em] uppercase"
+                    >
+                      <span className="material-symbols-outlined text-sm">content_copy</span>
+                      {notif.payload.promoCode}
+                      <span className="text-[8px] opacity-60 tracking-widest">Tap to copy</span>
+                    </button>
+                  )}
                 </div>
                 {!notif.read && (
                   <div className="w-2 h-2 rounded-full bg-primary mt-2 animate-pulse"></div>

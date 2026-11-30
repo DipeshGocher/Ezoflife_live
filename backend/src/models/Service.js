@@ -82,7 +82,9 @@ const serviceSchema = new mongoose.Schema({
         type: String,
         enum: ['individual', 'retail'],
         default: 'individual'
-    }
+    },
+    // Set when an admin approves a vendor's custom service and it joins the shared catalogue.
+    promotedToMasterId: { type: mongoose.Schema.Types.ObjectId, ref: 'MasterService', default: null }
 }, { timestamps: true });
 
 const Service = mongoose.model('Service', serviceSchema);

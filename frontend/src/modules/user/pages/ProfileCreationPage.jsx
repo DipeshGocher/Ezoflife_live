@@ -1,10 +1,13 @@
 import { appDialog } from '../../../shared/stores/appDialogStore';
+import FieldLabel, { RequiredLegend } from '../../../shared/components/FieldLabel';
 import React, { useState, useRef, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GoogleMap, useJsApiLoader, Marker, StandaloneSearchBox, Autocomplete } from '@react-google-maps/api';
 import { GOOGLE_MAPS_LOADER_OPTIONS } from '../../../lib/googleMaps';
 import { authApi } from '../../../lib/api';
+import { locationService } from '../../../lib/locationService';
+import { parsePlace, buildFullAddress, NO_LOCATION, hasLocation } from '../../../lib/addressUtils';
 
 const mapContainerStyle = { width: '100%', height: '100%' };
 const defaultCenter = { lat: 28.4595, lng: 77.0266 }; // Gurgaon
@@ -66,6 +69,9 @@ const ProfileCreationPage = () => {
 
     // Map States
     const [mapLocation, setMapLocation] = useState(mergedUser.location || defaultCenter);
+    // mapLocation starts as a map-centre default (Gurgaon). It must NOT be saved as the
+    // customer's address unless the user actually picked a place / pin.
+    const [locationPicked, setLocationPicked] = useState(false);
     const [mapAddress, setMapAddress] = useState('');
     const searchBoxRef = useRef(null);
 
@@ -104,6 +110,7 @@ const ProfileCreationPage = () => {
                 lng: place.geometry.location.lng()
             };
             setMapLocation(newPos);
+            setLocationPicked(true);
             setMapAddress(place.formatted_address);
         }
     };
@@ -111,6 +118,7 @@ const ProfileCreationPage = () => {
     const handleMarkerDragEnd = (e) => {
         const newPos = { lat: e.latLng.lat(), lng: e.latLng.lng() };
         setMapLocation(newPos);
+        setLocationPicked(true);
         reverseGeocode(newPos.lat, newPos.lng);
     };
 
@@ -124,6 +132,7 @@ const ProfileCreationPage = () => {
                         lng: position.coords.longitude
                     };
                     setMapLocation(newPos);
+                    setLocationPicked(true);
                     reverseGeocode(newPos.lat, newPos.lng);
                     setIsLocating(false);
                 },
@@ -150,28 +159,41 @@ const ProfileCreationPage = () => {
             setIsLoading(true);
 
             const addressesPayload = [];
+            const fullAddressString = buildFullAddress({ line1, line2, floor, landmark, city, state: stateVal, pincode });
+            // Use the picked coordinates; otherwise geocode what the user typed. Never save the
+            // map-centre default (that put new customers in the wrong city).
+            let resolvedLocation = locationPicked && hasLocation(mapLocation) ? mapLocation : null;
+            const textToGeocode = customerType === 'individual' ? fullAddressString : (gpsAddress || businessAddress);
+            if (!resolvedLocation && textToGeocode) {
+                try { resolvedLocation = await locationService.geocodeAddress(textToGeocode); } catch { /* try pincode */ }
+            }
+            if (!resolvedLocation && pincode) {
+                try { resolvedLocation = await locationService.geocodeAddress(`${pincode}, India`); } catch { /* unknown */ }
+            }
+            resolvedLocation = resolvedLocation || NO_LOCATION;
+
             if (customerType === 'individual') {
-                const fullAddressString = `${line1}${line2 ? `, ${line2}` : ''}${floor ? `, Floor ${floor}` : ''}${landmark ? ` (Near ${landmark})` : ''}, ${city}, ${stateVal} - ${pincode}`;
                 addressesPayload.push({
                     type: 'Home',
                     address: fullAddressString,
                     city: city,
+                    state: stateVal,
                     pincode: pincode,
-                    location: mapLocation,
+                    location: resolvedLocation,
                     isDefault: true
                 });
             } else {
                 addressesPayload.push({
                     type: 'Office',
                     address: gpsAddress,
-                    location: mapLocation,
+                    location: resolvedLocation,
                     isDefault: true
                 });
                 if (facilityAddress) {
                     addressesPayload.push({
                         type: 'Other',
                         address: facilityAddress,
-                        location: mapLocation,
+                        location: resolvedLocation,
                         isDefault: false
                     });
                 }
@@ -185,16 +207,15 @@ const ProfileCreationPage = () => {
             };
 
             if (customerType === 'individual') {
-                const fullAddressString = `${line1}${line2 ? `, ${line2}` : ''}${floor ? `, Floor ${floor}` : ''}${landmark ? ` (Near ${landmark})` : ''}, ${city}, ${stateVal} - ${pincode}`;
                 payload.address = fullAddressString;
-                payload.location = mapLocation;
+                payload.location = resolvedLocation;
             } else {
                 payload.address = businessAddress;
                 payload.businessName = businessName;
                 payload.gstNumber = gstNumber;
                 payload.businessAddress = businessAddress;
                 payload.facilityAddress = facilityAddress;
-                payload.location = mapLocation;
+                payload.location = resolvedLocation;
             }
 
             await authApi.updateProfile(userId, payload);
@@ -209,16 +230,15 @@ const ProfileCreationPage = () => {
             };
 
             if (customerType === 'individual') {
-                const fullAddressString = `${line1}${line2 ? `, ${line2}` : ''}${floor ? `, Floor ${floor}` : ''}${landmark ? ` (Near ${landmark})` : ''}, ${city}, ${stateVal} - ${pincode}`;
                 updatedUser.address = fullAddressString;
-                updatedUser.location = mapLocation;
+                updatedUser.location = resolvedLocation;
             } else {
                 updatedUser.address = businessAddress;
                 updatedUser.businessName = businessName;
                 updatedUser.gstNumber = gstNumber;
                 updatedUser.businessAddress = businessAddress;
                 updatedUser.facilityAddress = facilityAddress;
-                updatedUser.location = mapLocation;
+                updatedUser.location = resolvedLocation;
             }
 
             localStorage.setItem('user', JSON.stringify(updatedUser));
@@ -321,7 +341,7 @@ const ProfileCreationPage = () => {
 
                     {/* Name Input */}
                     <motion.div variants={itemVariants}>
-                        <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-3 ml-1">Full Name</label>
+                        <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-3 ml-1" required hint={"Your name as it should appear on orders and invoices (at least 3 letters)."}>Full Name</FieldLabel>
                         <div className="bg-white rounded-3xl p-5 border border-slate-300 shadow-sm focus-within:ring-2 focus-within:ring-primary/20 transition-all">
                             <input 
                                 type="text"
@@ -345,7 +365,7 @@ const ProfileCreationPage = () => {
                         <>
                             {/* Business Name */}
                             <motion.div variants={itemVariants}>
-                                <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-3 ml-1">Business Name</label>
+                                <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-3 ml-1" required hint={"The registered name of your business."}>Business Name</FieldLabel>
                                 <div className="bg-white rounded-3xl p-5 border border-slate-300 shadow-sm focus-within:ring-2 focus-within:ring-primary/20 transition-all">
                                     <input 
                                         type="text"
@@ -367,7 +387,7 @@ const ProfileCreationPage = () => {
                             {/* Business Address */}
                             <motion.div variants={itemVariants}>
                                 <div className="flex justify-between items-center mb-3 px-1">
-                                    <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em]">Business Address</label>
+                                    <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em]" required hint={"The address where your business operates. Search it or fill the address form."}>Business Address</FieldLabel>
                                     <button 
                                         type="button"
                                         onClick={() => openAddressModal('business')}
@@ -394,7 +414,7 @@ const ProfileCreationPage = () => {
                             {/* Facility Address */}
                             <motion.div variants={itemVariants}>
                                 <div className="flex justify-between items-center mb-3 px-1">
-                                    <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em]">Facility Address</label>
+                                    <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em]" required hint={"The address of the facility where your laundry is handled or collected."}>Facility Address</FieldLabel>
                                     <button 
                                         type="button"
                                         onClick={() => openAddressModal('facility')}
@@ -420,7 +440,7 @@ const ProfileCreationPage = () => {
 
                             {/* Business GST Number */}
                             <motion.div variants={itemVariants}>
-                                <label className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-3 ml-1">Business GST Number</label>
+                                <FieldLabel className="block font-label text-[10px] font-black text-on-surface-variant uppercase tracking-[0.2em] mb-3 ml-1" required hint={"15-digit GSTIN of your business, for example 22AAAAA1111A1Z1."}>Business GST Number</FieldLabel>
                                 <div className={`bg-white rounded-3xl p-5 border border-slate-300 shadow-sm focus-within:ring-2 focus-within:ring-primary/20 transition-all ${gstNumber.length > 0 && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(gstNumber) ? 'focus-within:ring-error/20 ring-error/10 border-error/50' : ''}`}>
                                     <input 
                                         type="text"
@@ -438,6 +458,8 @@ const ProfileCreationPage = () => {
                         </>
                     )}
 
+                    <RequiredLegend className="px-2" />
+
                     {/* Address Input with GPS */}
                     {customerType === 'individual' && (
                         <motion.div variants={itemVariants} className="space-y-6">
@@ -448,27 +470,15 @@ const ProfileCreationPage = () => {
                                     <Autocomplete
                                         onLoad={ac => setAutocomplete(ac)}
                                         onPlaceChanged={() => {
-                                            const place = autocomplete.getPlace();
-                                            if (place.geometry) {
-                                                const lat = place.geometry.location.lat();
-                                                const lng = place.geometry.location.lng();
-                                                
-                                                let cityComp = '';
-                                                let stateComp = '';
-                                                let pincodeComp = '';
-                                                place.address_components.forEach(comp => {
-                                                    if (comp.types.includes('locality')) cityComp = comp.long_name;
-                                                    if (comp.types.includes('administrative_area_level_1')) stateComp = comp.long_name;
-                                                    if (comp.types.includes('postal_code')) pincodeComp = comp.long_name;
-                                                });
-
-                                                setLine1(place.name || '');
-                                                setLine2(place.formatted_address || '');
-                                                setCity(cityComp);
-                                                setStateVal(stateComp);
-                                                setPincode(pincodeComp);
-                                                setMapLocation({ lat, lng });
-                                            }
+                                            const parsed = autocomplete ? parsePlace(autocomplete.getPlace()) : null;
+                                            if (!parsed) return;
+                                            setLine1(parsed.line1);
+                                            setLine2(parsed.line2);
+                                            setCity(parsed.city);
+                                            setStateVal(parsed.state);
+                                            setPincode(parsed.pincode);
+                                            setMapLocation(parsed.location);
+                                            setLocationPicked(true);
                                         }}
                                     >
                                         <input 
@@ -482,20 +492,20 @@ const ProfileCreationPage = () => {
                             </div>
 
                             <div className="grid grid-cols-1 gap-4">
-                                <AddressInput label="Address Line 1" placeholder="Flat/House No, Building Name" value={line1} onChange={setLine1} />
-                                <AddressInput label="Address Line 2" placeholder="Street, Area Name" value={line2} onChange={setLine2} />
+                                <AddressInput label="Address Line 1" required hint="Flat or house number and building name." placeholder="Flat/House No, Building Name" value={line1} onChange={setLine1} />
+                                <AddressInput label="Address Line 2" hint="Street and area name. Optional." placeholder="Street, Area Name" value={line2} onChange={setLine2} />
                                 
                                 <div className="grid grid-cols-2 gap-4">
-                                    <AddressInput label="Floor / Apt" placeholder="e.g. 4th Floor" value={floor} onChange={setFloor} />
-                                    <AddressInput label="Landmark" placeholder="Near Temple/Gym" value={landmark} onChange={setLandmark} />
+                                    <AddressInput label="Floor / Apt" hint="Optional." placeholder="e.g. 4th Floor" value={floor} onChange={setFloor} />
+                                    <AddressInput label="Landmark" hint="A nearby place that helps the rider find you. Optional." placeholder="Near Temple/Gym" value={landmark} onChange={setLandmark} />
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-4">
-                                    <AddressInput label="Pincode" placeholder="6-digit ZIP" type="number" value={pincode} onChange={setPincode} />
-                                    <AddressInput label="City" placeholder="City Name" value={city} onChange={setCity} />
+                                    <AddressInput label="Pincode" required hint="Your 6-digit postal code." placeholder="6-digit ZIP" type="number" value={pincode} onChange={setPincode} />
+                                    <AddressInput label="City" required placeholder="City Name" value={city} onChange={setCity} />
                                 </div>
 
-                                <AddressInput label="State" placeholder="State Name" value={stateVal} onChange={setStateVal} />
+                                <AddressInput label="State" required placeholder="State Name" value={stateVal} onChange={setStateVal} />
                             </div>
                         </motion.div>
                     )}
@@ -509,6 +519,7 @@ const ProfileCreationPage = () => {
                             className="w-4 h-4 rounded text-primary border-slate-300 focus:ring-primary/20 mt-0.5 cursor-pointer"
                         />
                         <label htmlFor="termsAccepted" className="text-[10px] font-bold text-on-surface-variant opacity-70 leading-normal uppercase tracking-wider cursor-pointer">
+                            <span className="text-red-500 mr-1" aria-hidden="true">*</span>
                             {customerType === 'individual' 
                              ? 'I agree to the Terms & Conditions and provide consent.' 
                              : 'I accept the Terms & Conditions and authorize EZOFLIFE to verify my Business details.'}
@@ -676,27 +687,15 @@ const ProfileCreationPage = () => {
                                         <Autocomplete
                                             onLoad={ac => setAutocomplete(ac)}
                                             onPlaceChanged={() => {
-                                                const place = autocomplete.getPlace();
-                                                if (place.geometry) {
-                                                    const lat = place.geometry.location.lat();
-                                                    const lng = place.geometry.location.lng();
-                                                    
-                                                    let cityComp = '';
-                                                    let stateComp = '';
-                                                    let pincodeComp = '';
-                                                    place.address_components.forEach(comp => {
-                                                        if (comp.types.includes('locality')) cityComp = comp.long_name;
-                                                        if (comp.types.includes('administrative_area_level_1')) stateComp = comp.long_name;
-                                                        if (comp.types.includes('postal_code')) pincodeComp = comp.long_name;
-                                                    });
-
-                                                    setLine1(place.name || '');
-                                                    setLine2(place.formatted_address || '');
-                                                    setCity(cityComp);
-                                                    setStateVal(stateComp);
-                                                    setPincode(pincodeComp);
-                                                    setMapLocation({ lat, lng });
-                                                }
+                                                const parsed = autocomplete ? parsePlace(autocomplete.getPlace()) : null;
+                                                if (!parsed) return;
+                                                setLine1(parsed.line1);
+                                                setLine2(parsed.line2);
+                                                setCity(parsed.city);
+                                                setStateVal(parsed.state);
+                                                setPincode(parsed.pincode);
+                                                setMapLocation(parsed.location);
+                                                setLocationPicked(true);
                                             }}
                                         >
                                             <input 
@@ -710,25 +709,25 @@ const ProfileCreationPage = () => {
                                 </div>
 
                                 <div className="grid grid-cols-1 gap-4">
-                                    <AddressInput label="Address Line 1" placeholder="Flat/House No, Building Name" value={line1} onChange={setLine1} />
-                                    <AddressInput label="Address Line 2" placeholder="Street, Area Name" value={line2} onChange={setLine2} />
+                                    <AddressInput label="Address Line 1" required hint="Flat or house number and building name." placeholder="Flat/House No, Building Name" value={line1} onChange={setLine1} />
+                                    <AddressInput label="Address Line 2" hint="Street and area name. Optional." placeholder="Street, Area Name" value={line2} onChange={setLine2} />
                                     
                                     <div className="grid grid-cols-2 gap-4">
-                                        <AddressInput label="Floor / Apt" placeholder="e.g. 4th Floor" value={floor} onChange={setFloor} />
-                                        <AddressInput label="Landmark" placeholder="Near Temple/Gym" value={landmark} onChange={setLandmark} />
+                                        <AddressInput label="Floor / Apt" hint="Optional." placeholder="e.g. 4th Floor" value={floor} onChange={setFloor} />
+                                        <AddressInput label="Landmark" hint="A nearby place that helps the rider find you. Optional." placeholder="Near Temple/Gym" value={landmark} onChange={setLandmark} />
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-4">
-                                        <AddressInput label="Pincode" placeholder="6-digit ZIP" type="number" value={pincode} onChange={setPincode} />
-                                        <AddressInput label="City" placeholder="City Name" value={city} onChange={setCity} />
+                                        <AddressInput label="Pincode" required hint="Your 6-digit postal code." placeholder="6-digit ZIP" type="number" value={pincode} onChange={setPincode} />
+                                        <AddressInput label="City" required placeholder="City Name" value={city} onChange={setCity} />
                                     </div>
 
-                                    <AddressInput label="State" placeholder="State Name" value={stateVal} onChange={setStateVal} />
+                                    <AddressInput label="State" required placeholder="State Name" value={stateVal} onChange={setStateVal} />
                                 </div>
 
                                 <button 
                                     onClick={() => {
-                                        const fullAddressString = `${line1}${line2 ? `, ${line2}` : ''}${floor ? `, Floor ${floor}` : ''}${landmark ? ` (Near ${landmark})` : ''}, ${city}, ${stateVal} - ${pincode}`;
+                                        const fullAddressString = buildFullAddress({ line1, line2, floor, landmark, city, state: stateVal, pincode });
                                         if (activeAddressType === 'business') {
                                             setGpsAddress(fullAddressString);
                                             setBusinessAddress(fullAddressString);
@@ -754,9 +753,9 @@ const ProfileCreationPage = () => {
     );
 };
 
-const AddressInput = ({ label, placeholder, value, onChange, type = "text" }) => (
+const AddressInput = ({ label, placeholder, value, onChange, type = "text", required = false, hint }) => (
     <div className="space-y-1.5 px-1">
-        <p className="text-[9px] font-black uppercase tracking-widest text-primary ml-1">{label}</p>
+        <FieldLabel as="p" required={required} hint={hint} className="text-[9px] font-black uppercase tracking-widest text-primary ml-1">{label}</FieldLabel>
         <input 
             type={type}
             value={value}

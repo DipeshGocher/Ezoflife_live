@@ -22,7 +22,7 @@ const notificationSchema = new mongoose.Schema({
     },
     type: {
         type: String,
-        enum: ['order_placed', 'order_available', 'pickup_available', 'ready', 'assigned', 'picked_up', 'delivered', 'job_application', 'supplier_onboarding', 'b2b_chat', 'vendor_activated'],
+        enum: ['order_placed', 'order_available', 'pickup_available', 'ready', 'assigned', 'picked_up', 'delivered', 'job_application', 'supplier_onboarding', 'b2b_chat', 'vendor_activated', 'promotion', 'announcement', 'support_reply', 'service_available', 'service_update', 'b2b_order_update'],
         default: 'order_placed'
     },
     orderId: {

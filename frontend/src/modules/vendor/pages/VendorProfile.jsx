@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Store,
@@ -23,6 +23,11 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { authApi } from "../../../lib/api";
+import ProfilePhoto from "../../../shared/components/ProfilePhoto";
+import FieldLabel from "../../../shared/components/FieldLabel";
+import StickyCta from "../../../shared/components/StickyCta";
+import { GENDER_OPTIONS } from "../../../lib/profilePhoto";
+import ThemedSelect from "../../../shared/components/ThemedSelect";
 
 const formatAddress = (address) => {
   if (!address) return "N/A";
@@ -53,7 +58,6 @@ const getInitialVendorUser = () => {
 
 const VendorProfile = () => {
   const navigate = useNavigate();
-  const fileInputRef = useRef(null);
   const initialUser = getInitialVendorUser();
   const [user, setUser] = useState(initialUser);
   const [isLoading, setIsLoading] = useState(!initialUser);
@@ -61,6 +65,7 @@ const VendorProfile = () => {
   const [formData, setFormData] = useState({
     shopName: initialUser?.shopDetails?.name || "",
     phone: initialUser?.phone || "",
+    gender: initialUser?.gender || "",
     accountHolderName: initialUser?.bankDetails?.accountHolderName || "",
     accountNumber: initialUser?.bankDetails?.accountNumber || "",
     ifscCode: initialUser?.bankDetails?.ifscCode || "",
@@ -138,6 +143,7 @@ const VendorProfile = () => {
           setFormData(prev => ({
             shopName: data.shopDetails?.name || prev.shopName,
             phone: data.phone || prev.phone,
+            gender: data.gender || prev.gender,
             accountHolderName: data.bankDetails?.accountHolderName || prev.accountHolderName,
             accountNumber: data.bankDetails?.accountNumber || prev.accountNumber,
             ifscCode: data.bankDetails?.ifscCode || prev.ifscCode,
@@ -166,6 +172,7 @@ const VendorProfile = () => {
       const userId = user.id || user._id;
       const payload = {
         phone: formData.phone,
+        gender: formData.gender,
         shopDetails: {
           ...(user.shopDetails || {}),
           name: formData.shopName,
@@ -237,25 +244,8 @@ const VendorProfile = () => {
     }
   };
 
-  const handleImageChange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const loadingToast = toast.loading("Updating profile image...");
-    try {
-      const formDataObj = new FormData();
-      formDataObj.append("image", file);
-
-      const userId = user.id || user._id;
-      const updatedUser = await authApi.updateProfileImage(userId, formDataObj);
-
-      setUser(updatedUser);
-      toast.success("Profile image updated", { id: loadingToast });
-    } catch (err) {
-      console.error("Image upload error:", err);
-      toast.error("Failed to update image", { id: loadingToast });
-    }
-  };
+  // The photo has its own pencil button (ProfilePhoto); it saves itself and hands back the updated account.
+  const handlePhotoUpdated = (updated) => setUser((prev) => ({ ...prev, ...updated }));
 
   if (isLoading && !user) {
     return (
@@ -280,50 +270,15 @@ const VendorProfile = () => {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             {/* Avatar & Identity Info */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-              <div className="relative group w-fit">
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleImageChange}
-                  accept="image/*"
-                  className="hidden"
-                />
+              <ProfilePhoto user={user} onUpdated={handlePhotoUpdated} sizeClass="w-24 h-24 sm:w-28 sm:h-28" roundedClass="rounded-3xl">
                 <div
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-slate-100 border-4 border-white shadow-md overflow-hidden relative cursor-pointer group"
-                  title="Click to update workshop photo">
-                  <img
-                    src={
-                      user.image ||
-                      "https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&q=80&w=300"
-                    }
-                    alt="Workshop Profile"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-slate-950/40 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-white">
-                    <Camera size={22} />
-                    <span className="text-[10px] font-bold uppercase tracking-wider mt-1">
-                      Change
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className={`absolute -bottom-1 -right-1 w-8 h-8 rounded-xl flex items-center justify-center border-2 border-white shadow-md ${
-                    isApproved
-                      ? "bg-emerald-600 text-white"
-                      : "bg-amber-500 text-white"
+                  className={`absolute -top-1 -right-1 w-8 h-8 rounded-xl flex items-center justify-center border-2 border-white shadow-md ${
+                    isApproved ? "bg-emerald-600 text-white" : "bg-amber-500 text-white"
                   }`}
-                  title={
-                    isApproved ? "Verified Partner" : "Pending Verification"
-                  }>
-                  {isApproved ? (
-                    <CheckCircle2 size={16} strokeWidth={2.5} />
-                  ) : (
-                    <Clock size={16} strokeWidth={2.5} />
-                  )}
+                  title={isApproved ? "Verified Partner" : "Pending Verification"}>
+                  {isApproved ? <CheckCircle2 size={16} strokeWidth={2.5} /> : <Clock size={16} strokeWidth={2.5} />}
                 </div>
-              </div>
+              </ProfilePhoto>
 
               <div className="space-y-2">
                 <div className="flex items-center gap-2.5 flex-wrap">
@@ -342,9 +297,9 @@ const VendorProfile = () => {
 
                 {isEditing ? (
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    <FieldLabel required hint="The name of your shop or workshop, shown to customers and admins." className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                       Shop / Partner Name
-                    </label>
+                    </FieldLabel>
                     <input
                       type="text"
                       value={formData.shopName}
@@ -354,6 +309,16 @@ const VendorProfile = () => {
                       placeholder="Shop / Workshop Name"
                       className="w-full text-lg sm:text-2xl font-black text-slate-900 border border-slate-200 rounded-xl px-4 py-2 bg-slate-50 focus:bg-white focus:border-slate-900 outline-none"
                     />
+                    <FieldLabel hint="Optional." className="text-xs font-bold text-slate-500 uppercase tracking-wider pt-2">Gender</FieldLabel>
+                    <ThemedSelect
+  testId="gender-select"
+  ariaLabel="Gender"
+  value={formData.gender}
+  onChange={(gender) => setFormData({ ...formData, gender })}
+  options={GENDER_OPTIONS}
+  placeholder="Select gender"
+  className="w-full text-sm font-bold text-slate-900 border border-slate-200 rounded-xl px-4 py-2.5 bg-slate-50 focus:bg-white focus:border-slate-900 outline-none"
+/>
                   </div>
                 ) : (
                   <div>
@@ -378,6 +343,12 @@ const VendorProfile = () => {
                     <Phone size={15} className="text-slate-400" />
                     <span>{user.phone || "—"}</span>
                   </div>
+                  {user.gender && (
+                    <>
+                      <span className="text-slate-300">•</span>
+                      <span data-testid="gender-view">{user.gender}</span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -399,6 +370,7 @@ const VendorProfile = () => {
                       setFormData({
                         shopName: user.shopDetails?.name || "",
                         phone: user.phone || "",
+                        gender: user.gender || "",
                         accountHolderName:
                           user.bankDetails?.accountHolderName || "",
                         accountNumber: user.bankDetails?.accountNumber || "",
@@ -488,7 +460,7 @@ const VendorProfile = () => {
                     Operating City / Zone
                   </span>
                   <p className="text-sm font-bold text-slate-900">
-                    {user.shopDetails?.city || "Indore"}
+                    {user.shopDetails?.city || "Not set"}
                   </p>
                 </div>
               </div>
@@ -789,13 +761,15 @@ const VendorProfile = () => {
               </button>
             </div>
 
-            {/* Sign Out Button */}
-            <button
-              onClick={handleSignOut}
-              className="w-full py-4 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-2xl text-xs font-black text-rose-600 uppercase tracking-widest flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs active:scale-98">
-              <LogOut size={16} />
-              <span>Log Out Vendor Account</span>
-            </button>
+            {/* Sign Out: always on screen, above the bottom navigation */}
+            <StickyCta>
+              <button
+                onClick={handleSignOut}
+                className="w-full py-3.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-2xl text-xs font-black text-rose-600 uppercase tracking-widest flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs active:scale-98">
+                <LogOut size={16} />
+                <span>Log Out Vendor Account</span>
+              </button>
+            </StickyCta>
 
             <div className="text-center pt-2">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">

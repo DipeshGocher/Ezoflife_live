@@ -6,9 +6,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { orderApi, adminApi } from '../../../lib/api';
 import socket from '../../../lib/socket';
 import { toast } from 'react-hot-toast';
+import NotificationBubble from '../../../shared/components/NotificationBubble';
+import { useSupportBadges, countBubbles } from '../../../shared/stores/supportBadgeStore';
 
 const OrdersHistoryPage = () => {
   const navigate = useNavigate();
+  // Orders on which support has replied and the customer has not yet acted.
+  const { orderIds: supportOrderIds } = useSupportBadges();
   const [activeTab, setActiveTab] = useState('active');
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -219,6 +223,7 @@ const OrdersHistoryPage = () => {
               }`}
             >
               Active Orders
+              <NotificationBubble dot count={countBubbles(activeOrders, supportOrderIds)} className="!top-2 !right-3" />
               {activeTab === 'active' && activeOrders.length > 0 && (
                 <span className="ml-2 bg-primary text-on-primary px-2 py-0.5 rounded-full text-[8px]">{activeOrders.length}</span>
               )}
@@ -232,6 +237,7 @@ const OrdersHistoryPage = () => {
               }`}
             >
               Past Orders
+              <NotificationBubble dot count={countBubbles(pastOrders, supportOrderIds)} className="!top-2 !right-3" />
             </button>
           </div>
         </motion.section>
@@ -331,9 +337,11 @@ const OrdersHistoryPage = () => {
                         <motion.button 
                           whileTap={{ scale: 0.95 }}
                           onClick={() => navigate(`/user/chat/${order._id}`)}
-                          className="w-10 h-10 bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center hover:bg-slate-200 transition-all shrink-0"
+                          className="relative w-10 h-10 bg-slate-100 text-slate-600 rounded-xl flex items-center justify-center hover:bg-slate-200 transition-all shrink-0"
+                          aria-label={supportOrderIds.has(String(order._id)) ? 'Chat (support replied)' : 'Chat'}
                         >
                           <span className="material-symbols-outlined text-lg">chat</span>
+                          <NotificationBubble dot count={supportOrderIds.has(String(order._id)) ? 1 : 0} />
                         </motion.button>
                       </div>
 
@@ -497,6 +505,18 @@ const OrdersHistoryPage = () => {
                           )}
                         </div>
                       </div>
+
+                      {supportOrderIds.has(String(order._id)) && (
+                        <button
+                          type="button"
+                          data-testid="order-support-bubble"
+                          onClick={() => navigate(`/user/chat/${order._id}`)}
+                          className="mb-3 w-full flex items-center justify-center gap-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 py-2 text-[8px] font-black uppercase tracking-widest"
+                        >
+                          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" aria-hidden="true" />
+                          Support replied · Open chat
+                        </button>
+                      )}
 
                       <details className="group bg-slate-50/50 rounded-lg border border-slate-100/50 mb-3 overflow-hidden transition-all">
                         <summary className="list-none p-3 cursor-pointer flex items-center justify-between">

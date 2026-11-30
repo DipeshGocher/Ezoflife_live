@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import VendorHeader from '../components/VendorHeader';
 import { authApi, vendorPaymentApi } from '../../../lib/api';
 import toast from 'react-hot-toast';
+import FieldLabel, { RequiredLegend } from '../../../shared/components/FieldLabel';
 
 const EMPTY_BANK = { beneficiary: '', accountNumber: '', ifsc: '', bankName: '' };
 
@@ -23,10 +24,10 @@ const PayoutSettings = () => {
     }, []);
 
     const payoutFields = useMemo(() => [
-        { id: 'beneficiary', label: 'Beneficiary', icon: 'account_circle' },
-        { id: 'accountNumber', label: 'Account number', icon: 'credit_card' },
-        { id: 'ifsc', label: 'IFSC Code', icon: 'verified' },
-        { id: 'bankName', label: 'Bank Name', icon: 'account_balance' }
+        { id: 'beneficiary', label: 'Beneficiary', icon: 'account_circle', hint: "The account holder's name, exactly as it is on the bank account." },
+        { id: 'accountNumber', label: 'Account number', icon: 'credit_card', hint: 'Your bank account number (9 to 18 digits). Payouts are sent here.' },
+        { id: 'ifsc', label: 'IFSC Code', icon: 'verified', hint: 'The 11-character code of your bank branch, for example HDFC0001234. It is printed on your cheque book.' },
+        { id: 'bankName', label: 'Bank Name', icon: 'account_balance', hint: 'The name of your bank, for example HDFC Bank.' }
     ], []);
 
     const load = useCallback(async () => {
@@ -65,16 +66,24 @@ const PayoutSettings = () => {
 
     const handleSave = async () => {
         if (!vendorId) return toast.error('No vendor session found');
+        const beneficiary = bankData.beneficiary.trim();
+        const accountNumber = bankData.accountNumber.replace(/\s+/g, '');
+        const ifsc = bankData.ifsc.trim().toUpperCase();
+        const bankName = bankData.bankName.trim();
+        if (!beneficiary || !accountNumber || !ifsc || !bankName) return toast.error('Please fill in all the mandatory (*) fields');
+        if (!/^\d{9,18}$/.test(accountNumber)) return toast.error('Account number must be 9 to 18 digits');
+        if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) return toast.error('IFSC code must be 11 characters, like HDFC0001234');
         try {
             setIsSaving(true);
             await authApi.updateProfile(vendorId, {
                 bankDetails: {
-                    accountHolderName: bankData.beneficiary,
-                    accountNumber: bankData.accountNumber,
-                    ifscCode: bankData.ifsc,
-                    bankName: bankData.bankName
+                    accountHolderName: beneficiary,
+                    accountNumber,
+                    ifscCode: ifsc,
+                    bankName
                 }
             });
+            setBankData({ beneficiary, accountNumber, ifsc, bankName });
             toast.success('Payout details saved');
             setIsEditing(false);
         } catch (err) {
@@ -140,16 +149,20 @@ const PayoutSettings = () => {
                         </button>
                     </div>
                     
+                    {isEditing && <RequiredLegend className="mb-4" />}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-10">
                         {payoutFields.map((field) => (
                             <div key={field.id} className="space-y-2 group">
                                 <div className="flex items-center gap-2 text-primary/40 mb-1 group-hover:text-primary transition-colors">
                                     <span className="material-symbols-outlined text-[16px]">{field.icon}</span>
-                                    <p className="text-[10px] font-bold uppercase tracking-widest">{field.label}</p>
+                                    <FieldLabel as="p" required={isEditing} hint={isEditing ? field.hint : undefined} className="text-[10px] font-bold uppercase tracking-widest">{field.label}</FieldLabel>
                                 </div>
                                 {isEditing ? (
                                     <input 
                                         type="text"
+                                        aria-label={field.label}
+                                        spellCheck={field.id === 'beneficiary' || field.id === 'bankName'}
+                                        autoCapitalize={field.id === 'ifsc' ? 'characters' : undefined}
                                         value={bankData[field.id]}
                                         onChange={(e) => setBankData({...bankData, [field.id]: e.target.value})}
                                         className="w-full bg-surface-container-low border-b-2 border-primary/10 py-2 px-1 text-base font-bold text-on-surface focus:outline-none focus:border-primary transition-all"

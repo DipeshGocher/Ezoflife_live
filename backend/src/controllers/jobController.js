@@ -69,7 +69,7 @@ export const getAllActiveJobs = async (req, res) => {
         const jobs = await Job.find({ 
             status: { $in: ['Active', 'Open', 'Published'] } 
         })
-            .populate('vendor', 'displayName profileImage shopDetails supplierDetails')
+            .populate('vendor', 'displayName image shopDetails supplierDetails')
             .sort({ createdAt: -1 });
         res.json(jobs);
     } catch (error) {
@@ -159,7 +159,7 @@ export const getVendorApplications = async (req, res) => {
             vendor: vendorId
         })
             .populate('job', 'title creatorRole')
-            .populate('applicant', 'displayName profileImage email')
+            .populate('applicant', 'displayName image email')
             .sort({ createdAt: -1 });
             
         console.log(`✅ [JOBS] Found ${applications.length} applications`);
@@ -179,7 +179,7 @@ export const getAdminApplications = async (req, res) => {
         }
         const applications = await JobApplication.find(query)
             .populate('job', 'title creatorRole companyName location status')
-            .populate('applicant', 'displayName profileImage email phone')
+            .populate('applicant', 'displayName image email phone')
             .sort({ createdAt: -1 });
         res.json(applications);
     } catch (error) {
@@ -190,7 +190,7 @@ export const getAdminApplications = async (req, res) => {
 export const getAdminAllJobs = async (req, res) => {
     try {
         const jobs = await Job.find()
-            .populate('vendor', 'displayName profileImage email phone shopDetails supplierDetails')
+            .populate('vendor', 'displayName image email phone shopDetails supplierDetails')
             .sort({ createdAt: -1 });
         res.json(jobs);
     } catch (error) {
@@ -270,7 +270,7 @@ export const updateApplicationNotes = async (req, res) => {
                 }
             },
             { new: true }
-        ).populate('job', 'title').populate('applicant', 'displayName profileImage email');
+        ).populate('job', 'title').populate('applicant', 'displayName image email');
         
         if (!application) return res.status(404).json({ message: 'Application not found' });
         res.json(application);

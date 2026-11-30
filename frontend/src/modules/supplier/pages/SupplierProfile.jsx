@@ -1,8 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import toast from 'react-hot-toast';
 import { authApi } from '../../../lib/api';
+import ProfilePhoto from '../../../shared/components/ProfilePhoto';
+import FieldLabel from '../../../shared/components/FieldLabel';
+import StickyCta from '../../../shared/components/StickyCta';
+import { GENDER_OPTIONS } from '../../../lib/profilePhoto';
+import ThemedSelect from '../../../shared/components/ThemedSelect';
 
 
 const formatSupplierAddress = (address) => {
@@ -31,7 +36,6 @@ const getInitialSupplierUser = () => {
 
 const SupplierProfile = () => {
     const navigate = useNavigate();
-    const fileInputRef = useRef(null);
     const initialUser = getInitialSupplierUser();
     const [user, setUser] = useState(initialUser);
     const [isLoading, setIsLoading] = useState(!initialUser);
@@ -40,6 +44,7 @@ const SupplierProfile = () => {
         businessName: initialUser?.supplierDetails?.businessName || '',
         email: initialUser?.email || '',
         phone: initialUser?.phone || '',
+        gender: initialUser?.gender || '',
         accountHolderName: initialUser?.bankDetails?.accountHolderName || '',
         accountNumber: initialUser?.bankDetails?.accountNumber || '',
         ifscCode: initialUser?.bankDetails?.ifscCode || '',
@@ -82,6 +87,7 @@ const SupplierProfile = () => {
                         businessName: data.supplierDetails?.businessName || prev.businessName,
                         email: data.email || prev.email,
                         phone: data.phone || prev.phone,
+                        gender: data.gender || prev.gender,
                         accountHolderName: data.bankDetails?.accountHolderName || prev.accountHolderName,
                         accountNumber: data.bankDetails?.accountNumber || prev.accountNumber,
                         ifscCode: data.bankDetails?.ifscCode || prev.ifscCode,
@@ -111,6 +117,7 @@ const SupplierProfile = () => {
             const payload = {
                 phone: formData.phone,
                 email: formData.email,
+                gender: formData.gender,
                 supplierDetails: {
                     ...(user.supplierDetails || {}),
                     businessName: formData.businessName
@@ -179,25 +186,8 @@ const SupplierProfile = () => {
         }
     };
 
-    const handleImageChange = async (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-
-        const loadingToast = toast.loading('Updating profile image...');
-        try {
-            const formDataObj = new FormData();
-            formDataObj.append('image', file);
-
-            const userId = user.id || user._id;
-            const updatedUser = await authApi.updateProfileImage(userId, formDataObj);
-
-            setUser(updatedUser);
-            toast.success('Profile image updated', { id: loadingToast });
-        } catch (err) {
-            console.error('Image upload error:', err);
-            toast.error('Failed to update image', { id: loadingToast });
-        }
-    };
+    // The photo has its own pencil button (ProfilePhoto); it saves itself and hands back the updated account.
+    const handlePhotoUpdated = (updated) => setUser(prev => ({ ...prev, ...updated }));
 
     if (isLoading && !user) {
         return (
@@ -234,6 +224,7 @@ const SupplierProfile = () => {
                                         businessName: user.supplierDetails?.businessName || '',
                                         email: user.email || '',
                                         phone: user.phone || '',
+                                        gender: user.gender || '',
                                         accountHolderName: user.bankDetails?.accountHolderName || '',
                                         accountNumber: user.bankDetails?.accountNumber || '',
                                         ifscCode: user.bankDetails?.ifscCode || '',
@@ -255,39 +246,18 @@ const SupplierProfile = () => {
 
                     {/* TOP SECTION: Image + Name + Email + Phone */}
                     <section className="p-7 border-b border-slate-50">
-                        {/* Profile Image */}
-                        <div className="relative group w-fit mb-5">
-                            <input
-                                type="file"
-                                ref={fileInputRef}
-                                onChange={handleImageChange}
-                                accept="image/*"
-                                className="hidden"
-                            />
-                            <div
-                                onClick={() => isEditing && fileInputRef.current?.click()}
-                                className={`w-20 h-20 rounded-[1.8rem] bg-slate-100 border-2 border-white shadow-lg overflow-hidden relative ${isEditing ? 'cursor-pointer' : ''}`}
-                            >
-                                <img
-                                    src={user.image || "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&q=80&w=200"}
-                                    alt="Profile"
-                                    className="w-full h-full object-cover"
-                                
-                                />
-                                {isEditing && (
-                                    <div className="absolute inset-0 bg-black/25 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <span className="material-symbols-outlined text-white text-xl">photo_camera</span>
-                                    </div>
-                                )}
-                            </div>
-                            <div className="absolute -bottom-1 -right-1 w-7 h-7 bg-slate-900 text-white rounded-xl flex items-center justify-center border-2 border-white shadow-lg z-20">
-                                <span className="material-symbols-outlined text-[12px]">{user.status === 'approved' ? 'verified' : 'pending'}</span>
-                            </div>
+                        {/* Profile Image: pencil button on the photo, choose from device, preview, Save */}
+                        <div className="mb-5">
+                            <ProfilePhoto user={user} onUpdated={handlePhotoUpdated} sizeClass="w-20 h-20" roundedClass="rounded-[1.8rem]">
+                                <div className="absolute -top-1 -right-1 w-7 h-7 bg-slate-900 text-white rounded-xl flex items-center justify-center border-2 border-white shadow-lg z-20" title={user.status === 'approved' ? 'Verified partner' : 'Pending verification'}>
+                                    <span className="material-symbols-outlined text-[12px]">{user.status === 'approved' ? 'verified' : 'pending'}</span>
+                                </div>
+                            </ProfilePhoto>
                         </div>
 
                         {/* Name */}
                         <div className="space-y-1 mb-4">
-                            <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Supplier / Business Name</p>
+                            <FieldLabel as="p" required hint="The business name customers and admins see for your supplier account." className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Supplier / Business Name</FieldLabel>
                             {isEditing ? (
                                 <input 
                                     type="text" 
@@ -309,7 +279,7 @@ const SupplierProfile = () => {
 
                         {/* Email */}
                         <div className="space-y-1 mb-4">
-                            <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Email Address</p>
+                            <FieldLabel as="p" hint="Optional. Used for invoices and account updates." className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Email Address</FieldLabel>
                             {isEditing ? (
                                 <input 
                                     type="email" 
@@ -322,9 +292,27 @@ const SupplierProfile = () => {
                             )}
                         </div>
 
+                        {/* Gender */}
+                        <div className="space-y-1 mb-4">
+                            <FieldLabel as="p" hint="Optional." className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Gender</FieldLabel>
+                            {isEditing ? (
+                                <ThemedSelect
+  testId="gender-select"
+  ariaLabel="Gender"
+  value={formData.gender}
+  onChange={(gender) => setFormData({ ...formData, gender })}
+  options={GENDER_OPTIONS}
+  placeholder="Select gender"
+  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3.5 text-xs font-black text-slate-900 outline-none focus:bg-white focus:border-slate-950 transition-all mt-1"
+/>
+                            ) : (
+                                <p className="text-[11px] font-black text-slate-950" data-testid="gender-view">{user.gender || 'Not added'}</p>
+                            )}
+                        </div>
+
                         {/* Phone */}
                         <div className="space-y-1">
-                            <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Mobile Number</p>
+                            <FieldLabel as="p" hint="This is your login number, so it cannot be changed here." className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Mobile Number</FieldLabel>
                             {isEditing ? (
                                 <input 
                                     type="tel" 
@@ -527,16 +515,16 @@ const SupplierProfile = () => {
                 </section>
 
 
-                {/* Action Footer */}
-                <div className="flex flex-col gap-4 pt-4">
+                {/* Logout: always on screen, above the bottom navigation */}
+                <StickyCta>
                     <button
                         onClick={handleSignOut}
-                        className="w-full py-5 bg-rose-50 border border-rose-100 rounded-[2rem] text-[10px] font-black text-rose-500 uppercase tracking-[0.2em] flex items-center justify-center gap-3 active:scale-95 transition-all"
+                        className="w-full py-3.5 bg-rose-50 border border-rose-100 rounded-[2rem] text-[10px] font-black text-rose-500 uppercase tracking-[0.2em] flex items-center justify-center gap-3 active:scale-95 transition-all"
                     >
                         <span className="material-symbols-outlined text-lg">logout</span>
                         Logout
                     </button>
-                </div>
+                </StickyCta>
 
                 <div className="text-center pb-12">
                     <p className="text-[8px] font-black text-slate-200 uppercase tracking-[0.6em]">EZ OF LIFE PARTNER • v3.0.0</p>

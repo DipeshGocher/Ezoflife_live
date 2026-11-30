@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import FieldLabel from '../../../shared/components/FieldLabel';
 import { authApi } from '../../../lib/api';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
@@ -280,7 +281,7 @@ const PaymentMethodsPage = () => {
                   {formData.type === 'card' ? (
                     <div className="space-y-6">
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40 ml-1">Card Number</label>
+                        <FieldLabel className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40 ml-1" required>Card Number</FieldLabel>
                         <input 
                           type="text"
                           required
@@ -292,7 +293,7 @@ const PaymentMethodsPage = () => {
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40 ml-1">Expiry Date</label>
+                          <FieldLabel className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40 ml-1" required>Expiry Date</FieldLabel>
                           <input 
                             type="text"
                             required
@@ -303,7 +304,7 @@ const PaymentMethodsPage = () => {
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40 ml-1">CVV</label>
+                          <FieldLabel className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40 ml-1" required>CVV</FieldLabel>
                           <input 
                             type="password"
                             required
@@ -313,7 +314,7 @@ const PaymentMethodsPage = () => {
                         </div>
                       </div>
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40 ml-1">Card Holder Name</label>
+                        <FieldLabel className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40 ml-1" required>Card Holder Name</FieldLabel>
                         <input 
                           type="text"
                           required
@@ -326,7 +327,7 @@ const PaymentMethodsPage = () => {
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40 ml-1">UPI ID</label>
+                      <FieldLabel className="text-[10px] font-black uppercase tracking-[0.2em] opacity-40 ml-1" required>UPI ID</FieldLabel>
                       <input 
                         type="text"
                         required

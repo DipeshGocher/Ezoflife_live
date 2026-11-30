@@ -11,6 +11,7 @@ import { verifyRazorpayPayment } from '../utils/paymentVerification.js';
 import { isRazorpayConfigured } from '../utils/razorpayClient.js';
 import { openCheckout } from '../services/paymentLedger.js';
 import PaymentTransaction from '../models/PaymentTransaction.js';
+import { createPlanFromOrders, validateRecurringInput } from '../utils/recurringSupplyPlan.js';
 import {
     PLATFORM_FEE_CONFIG_KEY,
     computePlatformFee,
@@ -140,28 +141,31 @@ const decreaseSupplyStock = async (order) => {
 
 // Place B2B Order with Aggregation & Cycle Logic
 
-export const placeB2BOrder = async (req, res) => {
-    console.log('\n🚨 [B2B_ORDER_INCOMING] ----------------------------------------');
-    console.log('📦 Body:', JSON.stringify(req.body, null, 2));
-    try {
-        // totalPlatformFee from the client is deliberately ignored: the fee is computed server-side.
-        const { vendorId, items, shippingAddress } = req.body;
+/**
+ * Turn a vendor's cart into B2B orders (one per supplier) and open the platform-fee checkout when a fee is due.
+ * Used by the vendor's checkout (/place) and by the repeat-order job, so both price and validate identically.
+ *
+ * Resolves to { ok: false, status, message } on a refusal, otherwise { ok: true, orders, rzpOrder, ... }.
+ */
+export const placeOrdersForVendor = async ({ vendorId, items, shippingAddress, body = {}, recurringPlanId = null }) => {
+    {
+        const fail = (status, message) => ({ ok: false, status, message });
         if (!Array.isArray(items) || items.length === 0) {
-            return res.status(400).json({ message: 'items must be a non-empty array' });
+            return fail(400, 'items must be a non-empty array');
         }
-        
+
         // 0. Fetch Vendor to get fallback location info
         const vendor = await User.findById(vendorId);
-        if (!vendor) return res.status(404).json({ message: 'Vendor not found' });
+        if (!vendor) return fail(404, 'Vendor not found');
 
         const cleanLocation = (val) => {
             if (!val || val === 'Unknown' || val === 'undefined') return null;
             return val.toString().trim();
         };
 
-        let pincode = cleanLocation(req.body.pincode) || cleanLocation(vendor.shopDetails?.pincode) || cleanLocation(vendor.pincode);
-        let city = cleanLocation(req.body.city) || cleanLocation(vendor.shopDetails?.city) || cleanLocation(vendor.city);
-        let state = cleanLocation(req.body.state) || cleanLocation(vendor.shopDetails?.state)
+        let pincode = cleanLocation(body.pincode) || cleanLocation(vendor.shopDetails?.pincode) || cleanLocation(vendor.pincode);
+        let city = cleanLocation(body.city) || cleanLocation(vendor.shopDetails?.city) || cleanLocation(vendor.city);
+        let state = cleanLocation(body.state) || cleanLocation(vendor.shopDetails?.state)
             || cleanLocation((vendor.addresses || []).find(address => address.isDefault)?.state)
             || cleanLocation(vendor.addresses?.[0]?.state);
 
@@ -183,9 +187,8 @@ export const placeB2BOrder = async (req, res) => {
             }
         }
 
-        // Safe fallbacks to prevent Mongoose schema validation failure
-        if (!pincode) pincode = '452001';
-        if (!city) city = 'Indore';
+        // Orders are routed to suppliers by pincode and city, so they must be real: never guess a location.
+        if (!pincode || !city) return fail(400, 'Add your shop city and pincode in your profile before ordering supplies.');
         if (!state) state = '-';
 
         const cleanAddress = (addr) => {
@@ -228,7 +231,7 @@ export const placeB2BOrder = async (req, res) => {
         let rzpOrder = null;
         if (feeDue) {
             if (!isRazorpayConfigured()) {
-                return res.status(503).json({ message: 'Payment gateway is not configured. Cannot collect the platform fee right now.' });
+                return fail(503, 'Payment gateway is not configured. Cannot collect the platform fee right now.');
             }
             try {
                 const checkout = await openCheckout({
@@ -240,7 +243,7 @@ export const placeB2BOrder = async (req, res) => {
                 rzpOrder = { id: checkout.razorpayOrderId, keyId: checkout.keyId };
             } catch (gatewayErr) {
                 console.error('❌ [B2B_PLATFORM_FEE] Razorpay order creation failed:', gatewayErr?.error?.description || gatewayErr.message);
-                return res.status(502).json({ message: 'Could not start the platform fee payment. Please try again.' });
+                return fail(502, 'Could not start the platform fee payment. Please try again.');
             }
         }
 
@@ -308,6 +311,11 @@ export const placeB2BOrder = async (req, res) => {
                 items: groupItems,
                 totalAmount: groupTotal,
                 deliveryCharge: feeGroup.deliveryCharge,
+                freeDelivery: {
+                    threshold: Number(feeGroup.movFreeDelivery) || 0,
+                    goodsSubtotal: feeGroup.goodsSubtotal,
+                    applied: (Number(feeGroup.movFreeDelivery) || 0) > 0 && feeGroup.goodsSubtotal >= Number(feeGroup.movFreeDelivery)
+                },
                 platformFee: feeGroup.platformFee,
                 platformFeeBase: feeGroup.goodsSubtotal,
                 platformFeeRule: feeGroup.rule,
@@ -317,8 +325,8 @@ export const placeB2BOrder = async (req, res) => {
                 pincode,
                 city: city?.trim(),
                 shippingAddress: finalShippingAddress || 'Store Address',
-                pincode: pincode || '452001',
-                city: (city || 'Indore').trim(),
+                pincode,
+                city: city.trim(),
                 state,
                 status: feeDue ? 'PENDING_PAYMENT' : 'SUBMITTED',
                 cycleId: groupCycleId,
@@ -327,7 +335,8 @@ export const placeB2BOrder = async (req, res) => {
                 // Spinzyt collects only platformFee. The supplier invoice is
                 // settled directly between the vendor and supplier.
                 paymentStatus: 'Direct',
-                escrowStatus: 'Not Applicable'
+                escrowStatus: 'Not Applicable',
+                recurringPlan: recurringPlanId || null
             });
             await order.save();
             createdOrders.push(order);
@@ -343,13 +352,54 @@ export const placeB2BOrder = async (req, res) => {
             }
         }
 
-        res.status(201).json({ 
-            message: 'Orders submitted successfully!',
+        return {
+            ok: true,
             orders: createdOrders,
-            razorpayOrderId: rzpOrder ? rzpOrder.id : null,
-            razorpayKeyId: rzpOrder ? rzpOrder.keyId : null,
-            platformFeeAmount: totalPlatformFee || 0,
+            rzpOrder,
+            vendor,
+            location: { shippingAddress: finalShippingAddress, pincode, city, state },
+            totalPlatformFee: totalPlatformFee || 0,
             supplierPayableAmount: round2(createdOrders.reduce((sum, order) => sum + (Number(order.totalAmount) || 0), 0))
+        };
+    }
+};
+
+export const placeB2BOrder = async (req, res) => {
+    console.log('\n🚨 [B2B_ORDER_INCOMING] ----------------------------------------');
+    console.log('📦 Body:', JSON.stringify(req.body, null, 2));
+    try {
+        // totalPlatformFee from the client is deliberately ignored: the fee is computed server-side.
+        const { vendorId, items, shippingAddress } = req.body;
+
+        // "Repeat this order" is validated before anything is placed, so a bad choice never costs the vendor an order.
+        let repeat = null;
+        if (req.body.recurring && req.body.recurring.frequency) {
+            repeat = validateRecurringInput(req.body.recurring);
+            if (!repeat.ok) return res.status(400).json({ message: repeat.message });
+        }
+
+        const result = await placeOrdersForVendor({ vendorId, items, shippingAddress, body: req.body });
+        if (!result.ok) return res.status(result.status).json({ message: result.message });
+
+        let recurringPlan = null;
+        if (repeat) {
+            try {
+                recurringPlan = await createPlanFromOrders({ vendorId, frequency: repeat.frequency, orders: result.orders, location: result.location });
+            } catch (planErr) {
+                // The order itself is placed; only the repeat could not be saved, and the vendor is told so.
+                console.error('❌ [RECURRING] Could not save the repeat plan:', planErr.message);
+            }
+        }
+
+        res.status(201).json({
+            message: 'Orders submitted successfully!',
+            orders: result.orders,
+            razorpayOrderId: result.rzpOrder ? result.rzpOrder.id : null,
+            razorpayKeyId: result.rzpOrder ? result.rzpOrder.keyId : null,
+            platformFeeAmount: result.totalPlatformFee,
+            supplierPayableAmount: result.supplierPayableAmount,
+            recurringPlan: recurringPlan ? { _id: recurringPlan._id, frequency: recurringPlan.frequency, nextRunAt: recurringPlan.nextRunAt } : null,
+            recurringError: repeat && !recurringPlan ? 'Your order was placed, but the repeat schedule could not be saved. Please set it up again from Recurring Orders.' : undefined
         });
 
     } catch (err) {
@@ -448,6 +498,33 @@ export const verifyPlatformFeePayment = async (req, res) => {
     } catch (error) {
         console.error('💥 [VERIFY_PAYMENT_ERROR]:', error);
         sendError(res, error, 'Error verifying platform fee payment');
+    }
+};
+
+/**
+ * GET /api/b2b-orders/:id/fee-checkout
+ * Reopen the platform-fee payment for an order that is still waiting for it: an abandoned checkout, or a repeat
+ * order that was placed automatically. Returns what the vendor's browser needs to open Razorpay again.
+ */
+export const getFeeCheckout = async (req, res) => {
+    try {
+        const caller = req.user || req.admin;
+        if (caller?.role !== 'Vendor') return res.status(403).json({ message: 'Only the purchasing vendor can pay the platform fee.' });
+        const order = await B2BOrder.findById(req.params.id).select('vendor status razorpayOrderId platformFee');
+        if (!order || String(order.vendor) !== String(caller.id)) return res.status(404).json({ message: 'Order not found' });
+        if (order.status !== 'PENDING_PAYMENT' || !(order.platformFee > 0) || !order.razorpayOrderId) {
+            return res.status(409).json({ message: 'This order is not waiting for a platform fee payment.' });
+        }
+        // Orders placed together share one Razorpay order, so they are paid (and confirmed) together.
+        const group = await B2BOrder.find({ razorpayOrderId: order.razorpayOrderId, vendor: caller.id, status: 'PENDING_PAYMENT' }).select('_id platformFee');
+        res.json({
+            razorpayOrderId: order.razorpayOrderId,
+            razorpayKeyId: process.env.RAZORPAY_KEY_ID || null,
+            platformFeeAmount: round2(group.reduce((sum, o) => sum + (Number(o.platformFee) || 0), 0)),
+            orderIds: group.map((o) => o._id)
+        });
+    } catch (err) {
+        sendError(res, err, 'Could not open the platform fee payment');
     }
 };
 
@@ -638,6 +715,109 @@ export const getVendorOrders = async (req, res) => {
     }
 };
 
+
+/**
+ * A vendor cannot change an order once it is placed. This is the message (and the supplier's contact
+ * details) they are shown instead, so they know who to talk to.
+ */
+const vendorCannotChange = async (order, res) => {
+    let supplier = order.supplier && order.supplier.phone !== undefined ? order.supplier : null;
+    if (!supplier && order.supplier) supplier = await User.findById(order.supplier?._id || order.supplier).select('displayName phone supplierDetails').lean();
+    const contact = supplier ? {
+        name: supplier.supplierDetails?.businessName || supplier.displayName || 'the supplier',
+        phone: supplier.phone || order.supplierSnapshot?.phone || null
+    } : (order.supplierSnapshot?.phone ? { name: order.supplierSnapshot.businessName || order.supplierSnapshot.displayName || 'the supplier', phone: order.supplierSnapshot.phone } : null);
+    return res.status(403).json({
+        code: 'ORDER_LOCKED',
+        message: contact
+            ? `An order cannot be changed after it is placed. Please contact the supplier, ${contact.name}${contact.phone ? ` on ${contact.phone}` : ''}.`
+            : 'An order cannot be changed after it is placed. Please contact the supplier.',
+        supplier: contact
+    });
+};
+
+const restoreSupplyStock = async (order) => {
+    try {
+        if (!order.stockDecreased) return;
+        for (const item of order.items) {
+            if (!item.materialId) continue;
+            const supply = await VendorMasterSupply.findById(item.materialId);
+            const qty = Number(item.quantity) || 0;
+            if (!supply || qty <= 0) continue;
+            const match = String(supply.quantity || '').trim().match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
+            if (!match) continue; // no numeric stock to restore into
+            const next = parseFloat(match[1]) + qty;
+            supply.quantity = match[2] ? `${next} ${match[2]}` : `${next}`;
+            await supply.save();
+        }
+        await B2BOrder.findByIdAndUpdate(order._id, { stockDecreased: false });
+    } catch (err) {
+        console.error('Failed to restore supply stock:', err.message);
+    }
+};
+
+const notifyB2BRejection = async (order, supplierName, reason) => {
+    try {
+        const Notification = (await import('../models/Notification.js')).default;
+        const { getEventPublisher } = await import('../socket.js');
+        const vendorId = order.vendor?._id || order.vendor;
+        const title = 'Order rejected by supplier';
+        const message = `${supplierName} rejected order ${order.b2bOrderId}: ${reason}. You can order again from another supplier.`;
+        if (vendorId) {
+            await Notification.create({ recipient: vendorId, role: 'vendor', title, message, type: 'b2b_order_update', payload: { orderId: String(order._id), status: 'REJECTED', reason } });
+            try { getEventPublisher().to(`user_${vendorId}`).emit('new_notification', { role: 'vendor', recipient: String(vendorId), notification: { type: 'b2b_order_update', title, message } }); } catch { /* best effort */ }
+        }
+        // Spinzyt already collected a platform fee on this order: let the admins know it needs a refund.
+        if (order.platformFeeStatus === 'PAID' && Number(order.platformFee) > 0) {
+            const admins = await User.find({ role: 'Admin', isBlocked: { $ne: true } }).select('_id').lean();
+            if (admins.length) await Notification.insertMany(admins.map((a) => ({
+                recipient: a._id, role: 'admin', type: 'b2b_order_update', title: 'Platform fee to refund',
+                message: `Supplier rejected ${order.b2bOrderId}. The platform fee of ₹${order.platformFee} paid by the vendor needs a refund.`,
+                payload: { orderId: String(order._id), platformFee: order.platformFee }
+            })), { ordered: false });
+        }
+    } catch (err) {
+        console.error('Reject notification failed:', err.message);
+    }
+};
+
+/**
+ * POST /api/b2b-orders/:id/reject   { reason }
+ * The supplier refuses an order before it goes out for delivery. A reason is required; the vendor is told.
+ */
+export const rejectB2BOrder = async (req, res) => {
+    try {
+        const user = req.user || req.admin;
+        if (user.role === 'Vendor') return res.status(403).json({ message: 'Only the supplier can reject an order.' });
+        const reason = String(req.body?.reason ?? '').replace(/\s+/g, ' ').trim();
+        if (reason.length < 3) return res.status(400).json({ message: 'Please give a reason (at least 3 characters).' });
+        if (reason.length > 300) return res.status(400).json({ message: 'The reason must be 300 characters or fewer.' });
+
+        const order = await B2BOrder.findById(req.params.id).populate('vendor', 'displayName phone fcmToken');
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+        if (user.role === 'Supplier' && String(order.supplier) !== String(user.id)) {
+            return res.status(403).json({ message: 'Only the supplier of this order can reject it.' });
+        }
+        if (!['SUBMITTED', 'Confirmed', 'ACCEPTED', 'Accepted'].includes(order.status)) {
+            return res.status(409).json({ message: order.status === 'REJECTED' ? 'This order was already rejected.' : 'An order can only be rejected before it is dispatched.' });
+        }
+
+        const supplier = await User.findById(order.supplier).select('displayName supplierDetails').lean();
+        const supplierName = supplier?.supplierDetails?.businessName || supplier?.displayName || 'The supplier';
+
+        order.status = 'REJECTED';
+        order.rejection = { reason, rejectedAt: new Date(), rejectedBy: user.id };
+        await order.save();
+        await restoreSupplyStock(order);
+        await notifyB2BRejection(order, supplierName, reason);
+
+        res.status(200).json({ message: 'Order rejected. The vendor has been told.', order });
+    } catch (err) {
+        console.error('Reject B2B Order Error:', err);
+        res.status(500).json({ message: 'Error rejecting the order' });
+    }
+};
+
 // Update B2B Order Status (Claiming from Pool)
 export const updateB2BStatus = async (req, res) => {
     try {
@@ -646,6 +826,12 @@ export const updateB2BStatus = async (req, res) => {
 
         let order = await B2BOrder.findById(id).populate('vendor');
         if (!order) return res.status(404).json({ message: 'Order not found' });
+
+        const caller = req.user || req.admin;
+        if (caller?.role === 'Vendor') return vendorCannotChange(order, res);
+        if (caller?.role === 'Supplier' && ['REJECTED', 'CANCELLED'].includes(String(status || '').toUpperCase())) {
+            return res.status(400).json({ message: 'To refuse an order use "Reject order" and give a reason.' });
+        }
 
         const supplier = await User.findById(supplierId);
 
@@ -946,6 +1132,7 @@ export const updateB2BDeliveryDate = async (req, res) => {
         if (!order) {
             return res.status(404).json({ message: 'Order not found' });
         }
+        if ((req.user || req.admin)?.role === 'Vendor') return vendorCannotChange(order, res);
 
         order.deliveryDate = parsedDate;
         

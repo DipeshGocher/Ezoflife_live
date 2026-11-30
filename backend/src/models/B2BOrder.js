@@ -138,6 +138,21 @@ const b2bOrderSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    // Why the delivery was free (or not), frozen when the order was placed. The supplier's own
+    // "MOV for free delivery" setting drives this, so the supplier is told when it applied.
+    freeDelivery: {
+        threshold: { type: Number, default: 0 },
+        goodsSubtotal: { type: Number, default: 0 },
+        applied: { type: Boolean, default: false }
+    },
+    // Filled when the supplier refuses the order.
+    rejection: {
+        reason: { type: String, default: '' },
+        rejectedAt: { type: Date, default: null },
+        rejectedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }
+    },
+    // Set when this order was placed automatically by (or started) a vendor's repeat-order plan.
+    recurringPlan: { type: mongoose.Schema.Types.ObjectId, ref: 'RecurringSupplyPlan', default: null, index: true },
     acceptedAt: { type: Date, default: null },
     processingStartedAt: { type: Date, default: null },
     dispatchedAt: { type: Date, default: null },

@@ -24,6 +24,7 @@ import {
 import { getAdminInvite, acceptAdminInvite } from '../controllers/adminInviteController.js';
 import { getVendorPayoutHistory } from '../controllers/adminController.js';
 import upload from '../middleware/upload.js';
+import { profileImageUpload } from '../middleware/profileImageUpload.js';
 import { verifyAdmin, verifyUser, requireSelfOrAdmin, requireRole } from '../middleware/authMiddleware.js';
 
 // Account routes addressed by id: the caller must be that account or an Admin
@@ -62,7 +63,7 @@ router.get('/profile/:id', verifyUser, requireProfileAccess(), getUserProfile);
 router.get('/lookup-phone/:phone', verifyUser, requireWalkInLookup, lookupCustomerByPhone);
 router.patch('/profile/update/:id', verifyUser, requireProfileAccess({ walkInAddress: true }), updateUserProfile);
 router.patch('/update-documents/:id', verifyUser, requireProfileAccess(), upload.single('document'), updateVendorDocuments);
-router.patch('/update-profile-image/:id', verifyUser, requireProfileAccess(), upload.single('image'), updateProfileImage);
+router.patch('/update-profile-image/:id', verifyUser, requireProfileAccess(), profileImageUpload, updateProfileImage);
 router.patch('/become-vendor/:id', verifyUser, requireProfileAccess({ applicant: true }), upload.fields([
     { name: 'panDoc', maxCount: 1 },
     { name: 'gstDoc', maxCount: 1 },

@@ -1,10 +1,15 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
+import { startSpellCheck } from "./lib/spellcheck";
 import App from "./App.jsx";
+import { warmUpServer } from "./lib/api";
 import ErrorBoundary, {
   ErrorFallbackScreen,
 } from "./shared/components/ErrorBoundary.jsx";
+
+// Wake the server and its database connection while the app is still loading.
+warmUpServer();
 
 const rootElement = document.getElementById("root");
 const root = createRoot(rootElement);
@@ -71,6 +76,9 @@ if (typeof document !== "undefined") {
     { passive: false },
   );
 }
+
+// Underline misspellings in every free-text field (and keep doing so for fields added later).
+startSpellCheck();
 
 root.render(
   <StrictMode>

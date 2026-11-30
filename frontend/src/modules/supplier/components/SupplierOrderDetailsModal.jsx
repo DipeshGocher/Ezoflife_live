@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
+import FreeDeliveryNotice from './FreeDeliveryNotice';
 
 const money = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -41,7 +42,7 @@ const Field = ({ label, children, className = '' }) => (
  * Full details of a vendor's B2B order, opened from the supplier dashboard's
  * MORE button. Every value comes from the order (and its populated vendor).
  */
-const SupplierOrderDetailsModal = ({ order, statusLabel, onClose, onAccept, accepting }) => {
+const SupplierOrderDetailsModal = ({ order, statusLabel, onClose, onAccept, accepting, onReject }) => {
     const vendor = order?.vendor || {};
     const snapshot = order?.vendorSnapshot || {};
     const vendorName = vendor.shopDetails?.name || vendor.businessName || vendor.displayName
@@ -165,6 +166,7 @@ const SupplierOrderDetailsModal = ({ order, statusLabel, onClose, onAccept, acce
                                         <span>Total payable to you</span><span>{money(order.totalAmount)}</span>
                                     </div>
                                 </div>
+                                <FreeDeliveryNotice order={order} />
                                 <p className="text-[9px] font-bold text-slate-400 leading-snug">
                                     {order.paymentStatus === 'Direct'
                                         ? 'The vendor pays this amount to you directly.'
@@ -181,6 +183,15 @@ const SupplierOrderDetailsModal = ({ order, statusLabel, onClose, onAccept, acce
                             >
                                 Close
                             </button>
+                            {onReject && (
+                                <button
+                                    data-testid="reject-order"
+                                    onClick={onReject}
+                                    className="px-6 py-2.5 rounded-full border border-rose-200 bg-rose-50 text-rose-600 text-[10px] font-black uppercase tracking-widest hover:bg-rose-100 transition-all active:scale-95"
+                                >
+                                    Reject
+                                </button>
+                            )}
                             {onAccept && (
                                 <button
                                     onClick={onAccept}

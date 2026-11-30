@@ -34,6 +34,10 @@ import {
   BASE_URL,
 } from "../../../lib/api";
 import { shippingConfigApi } from "../../../lib/shippingApi";
+import {
+  normalMinDropoffDaysFromConfigs, minDropoffDays, minDropoffHours, DEFAULT_NORMAL_MIN_DROPOFF_DAYS,
+  expressRulesFromConfigs, planCartDropoff, isDropoffAllowed, isoFromDate, describeRule, expressPromisesFor, formatClock12,
+} from "../../../lib/dropoff";
 import { useLocationStore } from "../../../shared/stores/locationStore";
 import { locationService } from "../../../lib/locationService";
 import { requestForToken } from "../../../lib/firebase";
@@ -162,8 +166,8 @@ const HomePage = () => {
   const availableDates = useMemo(() => {
     const dates = [];
     const now = new Date();
-    for (let i = 0; i < 8; i++) {
-      // Available dates for 8 days
+    for (let i = 0; i < 40; i++) {
+      // Pickup is offered for the first days; the rest exist so a drop-off up to 30 days later can be chosen
       const d = new Date(now);
       d.setDate(now.getDate() + i);
       let dayLabel = d
@@ -244,6 +248,10 @@ const HomePage = () => {
     () => localStorage.getItem("pickup_time") || "",
   );
 
+  // Admin-controlled: normal delivery's earliest drop-off, in days after the pickup date (default 3).
+  const [normalDropoffDays, setNormalDropoffDays] = useState(DEFAULT_NORMAL_MIN_DROPOFF_DAYS);
+  // Admin-controlled: express delivery rules per service type (pickup cut-off, and when the drop-off is promised).
+  const [expressRules, setExpressRules] = useState([]);
   const [selectedDelivery, setSelectedDelivery] = useState(
     () => localStorage.getItem("delivery_date") || "",
   );
@@ -624,7 +632,9 @@ const HomePage = () => {
 
   const fetchConfig = async () => {
     try {
-      await shippingConfigApi.getConfig();
+      const configs = await shippingConfigApi.getConfig();
+      setNormalDropoffDays(normalMinDropoffDaysFromConfigs(configs));
+      setExpressRules(expressRulesFromConfigs(configs));
 
       const userData = JSON.parse(localStorage.getItem("user") || "{}");
       const userId = userData._id || userData.id;
@@ -1000,16 +1010,64 @@ const HomePage = () => {
   }, [selectedQuantities, services]);
 
   const minDeliveryHours = useMemo(() => {
-    return isExpress ? 24 : Math.max(24, maxServiceTime * 24);
-  }, [isExpress, maxServiceTime]);
+    return minDropoffHours({ isExpress, maxServiceTime, normalDays: normalDropoffDays });
+  }, [isExpress, maxServiceTime, normalDropoffDays]);
+
+  // The calendar day ("YYYY-MM-DD") of a date shown in the slot picker, e.g. "TOMORROW, Nov 30".
+  const isoOfSlotDate = (dateStr) => {
+    const datePart = String(dateStr || "").split(", ").pop();
+    const found = availableDates.find((d) => d.date === datePart);
+    return found ? isoFromDate(found.raw) : "";
+  };
+
+  const cartServiceList = useMemo(
+    () => Object.keys(selectedQuantities)
+      .map((id) => services.find((s) => s._id?.toString() === id || s.id?.toString() === id))
+      .filter(Boolean),
+    [selectedQuantities, services],
+  );
+
+  // The earliest drop-off for this order: normal delivery's minimum days, or the admin's express rules.
+  const dropPlan = useMemo(() => {
+    if (!selectedPickup || !pickupTime) return null;
+    const found = availableDates.find((d) => d.date === String(selectedPickup).split(", ").pop());
+    if (!found) return null;
+    return planCartDropoff({
+      isExpress, pickupDate: isoFromDate(found.raw), pickupTime,
+      services: cartServiceList.map((s) => ({ ...s, completionTime: s.serviceTime })),
+      normalDays: normalDropoffDays, rules: expressRules,
+    });
+  }, [isExpress, selectedPickup, pickupTime, cartServiceList, normalDropoffDays, expressRules, availableDates]);
+
+  const expressBlocked = isExpress && dropPlan?.blocked?.length ? [...new Set(dropPlan.blocked)] : [];
+
+  // May the customer pick this drop-off slot? Uses the plan when there is one, else the plain gap in hours.
+  const isDropSlotAllowed = (dateStr, slot, pDT) => {
+    if (dropPlan) return isDropoffAllowed(dropPlan.earliest, isoOfSlotDate(dateStr), slot);
+    const dDT = getSlotDateTime(dateStr, slot);
+    return pDT && dDT ? (dDT - pDT) / (1000 * 60 * 60) >= minDeliveryHours : true;
+  };
 
   useEffect(() => {
     if (!selectedPickup) return;
+    if (dropPlan) {
+      // Land on the first day that still has an allowed slot, and the first allowed slot of that day.
+      const lastSlot = timeSlots[timeSlots.length - 1];
+      const day = availableDates.find((d) => isDropoffAllowed(dropPlan.earliest, isoFromDate(d.raw), lastSlot));
+      if (day) {
+        setSelectedDelivery(`${day.day}, ${day.date}`);
+        const dayIso = isoFromDate(day.raw);
+        const first = timeSlots.find((slot) => isDropoffAllowed(dropPlan.earliest, dayIso, slot));
+        const keep = deliveryTime && isDropoffAllowed(dropPlan.earliest, dayIso, deliveryTime);
+        if (!keep && first) setDeliveryTime(first);
+      }
+      return;
+    }
     const pickupIndex = availableDates.findIndex(
       (d) => `${d.day}, ${d.date}` === selectedPickup,
     );
     if (pickupIndex !== -1) {
-      const minDays = isExpress ? 1 : Math.max(1, maxServiceTime);
+      const minDays = minDropoffDays({ isExpress, maxServiceTime, normalDays: normalDropoffDays });
       const deliveryIndex = Math.min(
         pickupIndex + minDays,
         availableDates.length - 1,
@@ -1020,7 +1078,8 @@ const HomePage = () => {
         if (!deliveryTime && pickupTime) setDeliveryTime(pickupTime);
       }
     }
-  }, [selectedPickup, maxServiceTime, availableDates, pickupTime, isExpress]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPickup, maxServiceTime, availableDates, pickupTime, isExpress, normalDropoffDays, dropPlan]);
 
   // Validate that selected delivery slot maintains required minimum gap from pickup
   useEffect(() => {
@@ -1028,8 +1087,7 @@ const HomePage = () => {
       const pDT = getSlotDateTime(selectedPickup, pickupTime);
       const dDT = getSlotDateTime(selectedDelivery, deliveryTime);
       if (pDT && dDT) {
-        const diffH = (dDT - pDT) / (1000 * 60 * 60);
-        if (diffH < minDeliveryHours) {
+        if (!isDropSlotAllowed(selectedDelivery, deliveryTime, pDT)) {
           setSelectedDelivery("");
           setDeliveryTime("");
           localStorage.removeItem("delivery_date");
@@ -1037,8 +1095,10 @@ const HomePage = () => {
         }
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     minDeliveryHours,
+    dropPlan,
     selectedPickup,
     pickupTime,
     selectedDelivery,
@@ -2145,6 +2205,27 @@ const HomePage = () => {
                         </div>
                       )}
 
+                      {!isExpress && (
+                        <p data-testid="dropoff-rule" className="col-span-2 text-[10px] font-bold text-slate-400 leading-snug mb-2">
+                          Earliest drop-off is {minDropoffDays({ isExpress, maxServiceTime, normalDays: normalDropoffDays })} days after your pickup date.
+                        </p>
+                      )}
+                      {expressBlocked.length > 0 && (
+                        <p data-testid="express-unavailable" role="alert" className="col-span-2 text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2 leading-snug mb-2">
+                          Express delivery is not available for {expressBlocked.join(", ")}. Choose Normal delivery or remove it from your order.
+                        </p>
+                      )}
+                      {isExpress && expressBlocked.length === 0 && dropPlan && (
+                        <div data-testid="express-promise" className="col-span-2 text-[10px] font-bold text-slate-500 leading-snug mb-2 space-y-0.5">
+                          <p>
+                            Express drop-off: earliest {new Date(`${dropPlan.earliest.date}T00:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} from {formatClock12(dropPlan.earliest.minutes)}.
+                          </p>
+                          {expressPromisesFor(cartServiceList, expressRules).map(({ service, rule }) => (
+                            <p key={service} className="text-slate-400 font-semibold">{service}: {describeRule(rule)}</p>
+                          ))}
+                        </div>
+                      )}
+
                       {/* Drop-off Date Dropdown */}
                       <div className="relative">
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1 ml-0.5">
@@ -2195,13 +2276,10 @@ const HomePage = () => {
                                       selectedPickup,
                                       pickupTime,
                                     );
-                                    const lastSlotDT = getSlotDateTime(
+                                    return isDropSlotAllowed(
                                       dateStr,
                                       timeSlots[timeSlots.length - 1],
-                                    );
-                                    return (
-                                      (lastSlotDT - pDT) / (1000 * 60 * 60) >=
-                                      minDeliveryHours
+                                      pDT,
                                     );
                                   })
                                   .map((d, i) => {
@@ -2280,13 +2358,10 @@ const HomePage = () => {
                                       selectedPickup,
                                       pickupTime,
                                     );
-                                    const dDT = getSlotDateTime(
+                                    return isDropSlotAllowed(
                                       selectedDelivery,
                                       slot,
-                                    );
-                                    return (
-                                      (dDT - pDT) / (1000 * 60 * 60) >=
-                                      minDeliveryHours
+                                      pDT,
                                     );
                                   })
                                   .map((slot) => (
@@ -2328,6 +2403,10 @@ const HomePage = () => {
                     }
                     if (!selectedDelivery || !deliveryTime) {
                       toast.error("Please select drop-off date & time");
+                      return;
+                    }
+                    if (expressBlocked.length > 0) {
+                      toast.error(`Express delivery is not available for ${expressBlocked.join(", ")}. Choose Normal delivery.`);
                       return;
                     }
                     setDeliveryConfirmed(true);
