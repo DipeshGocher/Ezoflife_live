@@ -1,4 +1,5 @@
 import BrandLogo from '../../../shared/components/BrandLogo.jsx';
+import Select from '../../../shared/components/Select';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -298,7 +299,7 @@ const LaborRequestPage = () => {
                                                 <div className="grid grid-cols-2 gap-4">
                                                     <div className="space-y-2">
                                                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Category</label>
-                                                        <select 
+                                                        <Select 
                                                             value={formData.category}
                                                             onChange={(e) => setFormData({...formData, category: e.target.value})}
                                                             className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm font-bold focus:ring-4 focus:ring-indigo-500/10 focus:bg-white outline-none appearance-none cursor-pointer"
@@ -308,11 +309,11 @@ const LaborRequestPage = () => {
                                                             <option>Helper</option>
                                                             <option>Delivery</option>
                                                             <option>Manager</option>
-                                                        </select>
+                                                        </Select>
                                                     </div>
                                                     <div className="space-y-2">
                                                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Job Type</label>
-                                                        <select 
+                                                        <Select 
                                                             value={formData.jobType}
                                                             onChange={(e) => setFormData({...formData, jobType: e.target.value})}
                                                             className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm font-bold focus:ring-4 focus:ring-indigo-500/10 focus:bg-white outline-none appearance-none cursor-pointer"
@@ -321,7 +322,7 @@ const LaborRequestPage = () => {
                                                             <option>Part Time</option>
                                                             <option>Contract</option>
                                                             <option>Urgent Basis</option>
-                                                        </select>
+                                                        </Select>
                                                     </div>
                                                 </div>
                                             </div>
@@ -342,7 +343,7 @@ const LaborRequestPage = () => {
                                                 <div className="grid grid-cols-2 gap-4">
                                                     <div className="space-y-2">
                                                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Experience Required</label>
-                                                        <select 
+                                                        <Select 
                                                             value={formData.experience}
                                                             onChange={(e) => setFormData({...formData, experience: e.target.value})}
                                                             className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm font-bold focus:ring-4 focus:ring-indigo-500/10 focus:bg-white outline-none"
@@ -351,7 +352,7 @@ const LaborRequestPage = () => {
                                                             <option>1-2 Years</option>
                                                             <option>3-5 Years</option>
                                                             <option>5+ Years</option>
-                                                        </select>
+                                                        </Select>
                                                     </div>
                                                     <div className="space-y-2">
                                                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Salary Range (Monthly)</label>
@@ -517,7 +518,7 @@ const LaborRequestPage = () => {
                                     {/* Action Select for Vendor (Job Tracking) */}
                                     <div className="space-y-3 pt-4 border-t border-slate-100">
                                         <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-4">Update Application Status (Job Tracking)</p>
-                                        <select
+                                        <Select
                                             value={viewingApplication.status || 'Submitted'}
                                             onChange={async (e) => {
                                                 const val = e.target.value;
@@ -542,7 +543,7 @@ const LaborRequestPage = () => {
                                             <option value="Pre-onboarding">Pre-onboarding</option>
                                             <option value="Rejected">Rejected</option>
                                             <option value="Candidate Withdrew">Candidate Withdrew</option>
-                                        </select>
+                                        </Select>
                                     </div>
 
                                     {/* Candidate Notes for Vendor */}

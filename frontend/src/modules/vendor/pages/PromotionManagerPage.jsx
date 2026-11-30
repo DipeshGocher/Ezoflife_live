@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import Select from '../../../shared/components/Select';
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -712,7 +713,7 @@ const PromotionManagerPage = () => {
                     <label className="font-bold text-slate-700 block mb-1">
                       Discount Type
                     </label>
-                    <select
+                    <Select
                       value={formData.discountType}
                       onChange={(e) =>
                         setFormData({
@@ -724,7 +725,7 @@ const PromotionManagerPage = () => {
                       className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 outline-none focus:border-indigo-500 cursor-pointer">
                       <option value="Percentage">Percentage (% Off)</option>
                       <option value="Flat">Flat Amount (₹ Off)</option>
-                    </select>
+                    </Select>
                   </div>
                   <div>
                     <label className="font-bold text-slate-700 block mb-1">

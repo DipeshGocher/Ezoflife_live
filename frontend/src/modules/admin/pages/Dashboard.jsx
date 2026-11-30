@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Select from '../../../shared/components/Select';
 import { Link } from 'react-router-dom';
 import { ShoppingBag, IndianRupee, Bike, AlertCircle, RefreshCw, RotateCcw, CheckCircle2 } from 'lucide-react';
 import DashboardCharts from './DashboardCharts';
@@ -92,9 +93,9 @@ export default function Dashboard() {
             <div className={styles.actions}><button type="button" onClick={() => { setPage(1); setFilters(initialFilters); }} className={styles.button}><RotateCcw size={13} />Reset filters</button><button type="button" onClick={refresh} disabled={loading || incomplete} className={`${styles.button} ${styles.primary}`}><RefreshCw size={13} className={loading ? 'animate-spin' : ''} />Refresh</button></div>
         </header>
         <div className={styles.filters}>
-            <label className={styles.filter}><span>Channel</span><select aria-label="Channel" className={fieldClass} value={filters.channel} onChange={event => change('channel', event.target.value)}>{['All', 'B2C', 'B2B'].map(value => <option key={value}>{value}</option>)}</select></label>
+            <label className={styles.filter}><span>Channel</span><Select aria-label="Channel" className={fieldClass} value={filters.channel} onChange={event => change('channel', event.target.value)}>{['All', 'B2C', 'B2B'].map(value => <option key={value}>{value}</option>)}</Select></label>
             {['state', 'city', 'pincode', 'geofence'].map(name => <div className={styles.filter} key={name}><span>{name}</span><MultiSelectFilter aria-label={`All ${name === 'city' ? 'cities' : `${name}s`}`} value={filters[name]} onChange={event => change(name, event.target.value)} className={fieldClass}><option value="">All {name === 'city' ? 'cities' : `${name}s`}</option>{choices[name].map(value => <option key={value} value={value}>{value}</option>)}</MultiSelectFilter></div>)}
-            <label className={styles.filter}><span>Date range</span><select aria-label="Gross Merchandise Value period" className={fieldClass} value={filters.timeRange} onChange={event => change('timeRange', event.target.value)}>{['Today', 'Last 7 Days', 'Last 30 Days', 'Year-to-Date', 'Custom Range'].map(value => <option key={value}>{value}</option>)}</select></label>
+            <label className={styles.filter}><span>Date range</span><Select aria-label="Gross Merchandise Value period" className={fieldClass} value={filters.timeRange} onChange={event => change('timeRange', event.target.value)}>{['Today', 'Last 7 Days', 'Last 30 Days', 'Year-to-Date', 'Custom Range'].map(value => <option key={value}>{value}</option>)}</Select></label>
             {filters.timeRange === 'Custom Range' && <div className={styles.customDates}><input aria-label="Start date" type="date" className={fieldClass} value={filters.startDate} onChange={event => change('startDate', event.target.value)} /><input aria-label="End date" type="date" className={fieldClass} value={filters.endDate} onChange={event => change('endDate', event.target.value)} /></div>}
         </div>
         {filterError && <p className={styles.message}>{filterError} <button className="underline" onClick={loadFilters}>Retry location filters</button></p>}

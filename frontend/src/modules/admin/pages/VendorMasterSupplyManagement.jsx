@@ -1,4 +1,5 @@
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
+import Select from '../../../shared/components/Select';
 import { appDialog } from '../../../shared/stores/appDialogStore';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { vendorMasterSupplyApi, vendorSupplyCategoryApi, mediaApi } from '../../../lib/api';
@@ -807,7 +808,7 @@ const VendorMasterSupplyManagement = () => {
 
                                 <div className="space-y-1.5">
                                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Category & Sub Category</label>
-                                    <select
+                                    <Select
                                         required
                                         value={formData.categoryId}
                                         onChange={e => setFormData({...formData, categoryId: e.target.value})}
@@ -819,7 +820,7 @@ const VendorMasterSupplyManagement = () => {
                                                 {cat.mainCategory} — {cat.subCategory}
                                             </option>
                                         ))}
-                                    </select>
+                                    </Select>
                                 </div>
 
                                 <div className="space-y-1.5">
@@ -846,7 +847,7 @@ const VendorMasterSupplyManagement = () => {
 
                                 <div className="space-y-1.5">
                                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">GST Percentage (%)</label>
-                                    <select
+                                    <Select
                                         required
                                         value={formData.gst}
                                         onChange={e => setFormData({...formData, gst: e.target.value})}
@@ -857,7 +858,7 @@ const VendorMasterSupplyManagement = () => {
                                         <option value="12">12%</option>
                                         <option value="18">18%</option>
                                         <option value="28">28%</option>
-                                    </select>
+                                    </Select>
                                 </div>
 
                                 <div className="space-y-1.5">
@@ -922,14 +923,14 @@ const VendorMasterSupplyManagement = () => {
 
                                 <div className="space-y-1.5">
                                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Active</label>
-                                    <select
+                                    <Select
                                         value={formData.isActive}
                                         onChange={e => setFormData({...formData, isActive: e.target.value})}
                                         className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-sm text-[11px] font-bold text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none uppercase tracking-wider cursor-pointer"
                                     >
                                         <option value="y">y (Active)</option>
                                         <option value="n">n (Inactive)</option>
-                                    </select>
+                                    </Select>
                                 </div>
 
                                 <div className="space-y-1.5">

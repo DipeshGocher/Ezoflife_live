@@ -1,4 +1,5 @@
 import { matchesFilter } from '../utils/filters';
+import Select from '../../../shared/components/Select';
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
 import { appDialog } from '../../../shared/stores/appDialogStore';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -528,7 +529,7 @@ const AdminPromotionTable = () => {
                                 {/* Promotion Code (Dropdown) */}
                                 <div className="space-y-1.5">
                                     <label className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Promotion Code *</label>
-                                    <select
+                                    <Select
                                         required
                                         value={formData.code}
                                         onChange={(e) => setFormData({ ...formData, code: e.target.value })}
@@ -538,20 +539,20 @@ const AdminPromotionTable = () => {
                                         {promotions.map(promo => (
                                             <option key={promo._id} value={promo.code}>{promo.code}</option>
                                         ))}
-                                    </select>
+                                    </Select>
                                 </div>
 
                                 {/* Discount Type */}
                                 <div className="space-y-1.5">
                                     <label className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Promotion Type *</label>
-                                    <select
+                                    <Select
                                         value={formData.discountType}
                                         onChange={(e) => setFormData({ ...formData, discountType: e.target.value })}
                                         className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-sm text-xs font-bold text-slate-800 focus:bg-white focus:border-slate-900 transition-all outline-none cursor-pointer uppercase tracking-wider"
                                     >
                                         <option value="Percentage">Percentage</option>
                                         <option value="Flat">Flat</option>
-                                    </select>
+                                    </Select>
                                 </div>
 
                                 {/* Discount Value */}

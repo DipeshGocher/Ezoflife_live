@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import Select from '../../../shared/components/Select';
 import PageHeader from '../components/common/PageHeader';
 import DataGrid from '../components/tables/DataGrid';
 import { Tag, Plus, Edit2, X } from 'lucide-react';
@@ -239,14 +240,14 @@ const AdminCreatePromotion = () => {
                                 {/* Status */}
                                 <div className="space-y-1.5">
                                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Status *</label>
-                                    <select
+                                    <Select
                                         value={formData.status}
                                         onChange={e => setFormData({...formData, status: e.target.value})}
                                         className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-sm text-[11px] font-bold text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none cursor-pointer uppercase tracking-wider"
                                     >
                                         <option value="Active">Active</option>
                                         <option value="Paused">Inactive</option>
-                                    </select>
+                                    </Select>
                                 </div>
                             </div>
 

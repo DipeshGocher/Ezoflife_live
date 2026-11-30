@@ -1,4 +1,5 @@
 import { appDialog } from '../../../shared/stores/appDialogStore';
+import Select from '../../../shared/components/Select';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -148,7 +149,7 @@ const AddServicePage = () => {
                             </div>
                             <div className="space-y-3">
                                 <p className="text-[10px] font-black uppercase tracking-widest text-on-surface ml-1">UNIT</p>
-                                <select 
+                                <Select 
                                     value={unit}
                                     onChange={(e) => setUnit(e.target.value)}
                                     className="w-full px-6 py-4 bg-surface-container border-2 border-transparent rounded-[1.5rem] text-sm font-bold text-on-surface outline-none focus:border-primary/20 transition-all shadow-sm appearance-none"
@@ -157,7 +158,7 @@ const AddServicePage = () => {
                                     <option>Per Piece</option>
                                     <option>Per Set</option>
                                     <option>Per Pair</option>
-                                </select>
+                                </Select>
                             </div>
                         </div>
 

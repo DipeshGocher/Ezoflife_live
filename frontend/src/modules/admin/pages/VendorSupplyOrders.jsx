@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Select from '../../../shared/components/Select';
 import { toast } from 'react-hot-toast';
 import { RefreshCw } from 'lucide-react';
 import { b2bOrderApi } from '../../../lib/api';
@@ -156,7 +157,7 @@ export default function VendorSupplyOrders() {
                     showFilter={false}
                     actions={
                         <FilterField label="Platform fee" info="Fee Paid = the vendor paid Spinzyt's platform fee. Fee Unpaid = awaiting the fee payment. No Fee = no platform fee applied to the order.">
-                        <select
+                        <Select
                             value={feeFilter}
                             onChange={e => setFeeFilter(e.target.value)}
                             aria-label="Filter by platform fee status"
@@ -166,7 +167,7 @@ export default function VendorSupplyOrders() {
                             <option value="PAID">Fee Paid</option>
                             <option value="PENDING">Fee Unpaid</option>
                             <option value="NOT_APPLICABLE">No Fee</option>
-                        </select>
+                        </Select>
                         </FilterField>
                     }
                 />

@@ -27,10 +27,11 @@ const ThemedSelect = ({
   id,
   disabled = false,
   ariaLabel,
+  allowEmpty = true,
 }) => {
   const items = useMemo(() => options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o)), [options]);
   // The placeholder is the first row, so the choice can be cleared again.
-  const rows = useMemo(() => [{ value: '', label: placeholder, isPlaceholder: true }, ...items], [items, placeholder]);
+  const rows = useMemo(() => (allowEmpty ? [{ value: '', label: placeholder, isPlaceholder: true }, ...items] : items), [items, placeholder, allowEmpty]);
 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -113,7 +114,7 @@ const ThemedSelect = ({
       // type a letter (or a few quickly) to jump to the matching row
       const now = Date.now();
       typed.current = { text: (now - typed.current.at < 700 ? typed.current.text : '') + e.key.toLowerCase(), at: now };
-      const hit = rows.findIndex((r, i) => i > 0 && r.label.toLowerCase().startsWith(typed.current.text));
+      const hit = rows.findIndex((r) => !r.isPlaceholder && r.label.toLowerCase().startsWith(typed.current.text));
       if (hit >= 0) setActive(hit);
     }
   };
@@ -159,7 +160,7 @@ const ThemedSelect = ({
           role="listbox"
           aria-label={ariaLabel || placeholder}
           data-testid={testId ? `${testId}-list` : undefined}
-          style={{ position: 'fixed', zIndex: 700, left: box.left, width: box.width, top: box.top, bottom: box.bottom, maxHeight: box.maxHeight }}
+          style={{ position: 'fixed', zIndex: 20000, left: box.left, width: box.width, top: box.top, bottom: box.bottom, maxHeight: box.maxHeight }}
           className="overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl shadow-slate-900/15 ring-1 ring-black/5"
         >
           {rows.map((row, index) => {

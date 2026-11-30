@@ -1,4 +1,5 @@
 import { appDialog } from '../../../shared/stores/appDialogStore';
+import Select from '../../../shared/components/Select';
 import FieldLabel from '../../../shared/components/FieldLabel';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -109,10 +110,10 @@ const VendorPromotions = () => {
                                     </div>
                                     <div className="space-y-1">
                                         <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1" required hint={"Percentage takes a percent off the bill; Flat takes a fixed rupee amount off."}>Discount Type</FieldLabel>
-                                        <select value={promoForm.discountType} onChange={e => setPromoForm({...promoForm, discountType: e.target.value})} className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold outline-none focus:bg-white focus:ring-2 ring-primary/10 transition-all">
+                                        <Select value={promoForm.discountType} onChange={e => setPromoForm({...promoForm, discountType: e.target.value})} className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold outline-none focus:bg-white focus:ring-2 ring-primary/10 transition-all">
                                             <option value="Percentage">% Percentage Off</option>
                                             <option value="Flat">Flat ₹ Amount Off</option>
-                                        </select>
+                                        </Select>
                                     </div>
                                 </div>
 

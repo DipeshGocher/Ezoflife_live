@@ -1,4 +1,5 @@
 import React from 'react';
+import { pickOption } from '../../../test-utils/pickOption';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { vi, test, expect, beforeEach } from 'vitest';
 import TicketAssignment from './TicketAssignment';
@@ -8,8 +9,8 @@ beforeEach(() => { vi.clearAllMocks(); ticketApi.getSupportStaff.mockResolvedVal
 test('assignment submits a reason and the visible revision then refreshes', async () => {
     ticketApi.assignTicket.mockResolvedValue({}); const updated = vi.fn();
     render(<TicketAssignment ticket={{ _id: 'ticket', status: 'Open', assignmentVersion: 4 }} onUpdated={updated} />);
-    expect(await screen.findByRole('option', { name: 'Support agent (2 open)' })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Ticket owner'), { target: { value: 'admin-2' } });
+    const owner = await screen.findByLabelText('Ticket owner');
+    await waitFor(() => pickOption(owner, 'admin-2'));
     fireEvent.change(screen.getByLabelText('Assignment reason'), { target: { value: 'Billing specialist' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save assignment' }));
     await waitFor(() => expect(ticketApi.assignTicket).toHaveBeenCalledWith('ticket', { assignedTo: 'admin-2', expectedVersion: 4, reason: 'Billing specialist' }));

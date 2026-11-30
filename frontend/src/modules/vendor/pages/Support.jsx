@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import Select from '../../../shared/components/Select';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { faqApi, ticketApi } from '../../../lib/api';
@@ -354,7 +355,7 @@ const VendorSupport = () => {
                             <div className="space-y-4">
                                 <div className="space-y-2">
                                     <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Category</label>
-                                    <select
+                                    <Select
                                         value={ticketData.category}
                                         onChange={(e) => setTicketData({ ...ticketData, category: e.target.value })}
                                         className="w-full bg-slate-50 border-none rounded-2xl px-5 py-4 text-sm font-bold focus:ring-2 focus:ring-slate-900/5 outline-none appearance-none"
@@ -365,7 +366,7 @@ const VendorSupport = () => {
                                         <option value="Order Dispute">Order Dispute</option>
                                         <option value="Service Quality">Service Quality</option>
                                         <option value="Others">Others</option>
-                                    </select>
+                                    </Select>
                                 </div>
 
                                 <div className="space-y-2">

@@ -1,4 +1,5 @@
 import React from 'react';
+import { pickOption } from '../../../test-utils/pickOption';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -38,9 +39,9 @@ describe('Admin: express delivery rules', () => {
     const rule = await screen.findByTestId('express-rule');
     expect(within(rule).getByTestId('rule-service-type').value).toBe('Iron');
     expect(within(rule).getByTestId('rule-cutoff').value).toBe('13:00');
-    expect(within(rule).getByTestId('rule-days-before').value).toBe('0');
+    expect(within(rule).getByTestId('rule-days-before').getAttribute('data-value')).toBe('0');
     expect(within(rule).getByTestId('rule-time-before').value).toBe('18:00');
-    expect(within(rule).getByTestId('rule-days-after').value).toBe('1');
+    expect(within(rule).getByTestId('rule-days-after').getAttribute('data-value')).toBe('1');
     expect(within(rule).getByTestId('rule-time-after').value).toBe('09:00');
     expect(within(rule).getByTestId('rule-summary').textContent).toMatch(/Pickup before 1:00 PM: drop-off the same day, from 6:00 PM\. Otherwise: the next day, from 9:00 AM\./);
   });
@@ -56,9 +57,9 @@ describe('Admin: express delivery rules', () => {
     renderPage();
     const rule = await screen.findByTestId('express-rule');
     type(within(rule).getByTestId('rule-cutoff'), '11:30');
-    type(within(rule).getByTestId('rule-days-before'), '1');
+    pickOption(within(rule).getByTestId('rule-days-before'), '1');
     type(within(rule).getByTestId('rule-time-before'), '12:00');
-    type(within(rule).getByTestId('rule-days-after'), '2');
+    pickOption(within(rule).getByTestId('rule-days-after'), '2');
     type(within(rule).getByTestId('rule-time-after'), '20:00');
     expect(within(rule).getByTestId('rule-summary').textContent).toMatch(/Pickup before 11:30 AM: drop-off the next day, from 12:00 PM\. Otherwise: 2 days later, from 8:00 PM\./);
     save();
@@ -117,8 +118,8 @@ describe('Admin: express delivery rules', () => {
   it('refuses a rule that gives a later pickup an earlier drop-off, and saves nothing', async () => {
     renderPage();
     const rule = await screen.findByTestId('express-rule');
-    type(within(rule).getByTestId('rule-days-before'), '2');
-    type(within(rule).getByTestId('rule-days-after'), '1');
+    pickOption(within(rule).getByTestId('rule-days-before'), '2');
+    pickOption(within(rule).getByTestId('rule-days-after'), '1');
     expect(within(rule).getByTestId('rule-summary').textContent).toMatch(/cannot get an earlier drop-off/);
     save();
     await waitFor(() => expect(toast.error).toHaveBeenCalled());

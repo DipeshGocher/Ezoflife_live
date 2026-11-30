@@ -1,4 +1,5 @@
 import { appDialog } from '../../../shared/stores/appDialogStore';
+import Select from '../../../shared/components/Select';
 import React, { useState, useEffect } from 'react';
 import { faqApi } from '../../../lib/api';
 import PageHeader from '../components/common/PageHeader';
@@ -151,7 +152,7 @@ const FAQManagement = () => {
                         </div>
                         <div className="space-y-2">
                             <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Category</label>
-                            <select 
+                            <Select 
                                 value={newFaq.category}
                                 onChange={(e) => setNewFaq({ ...newFaq, category: e.target.value })}
                                 className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-100 focus:border-primary/30 outline-none text-sm font-bold"
@@ -160,7 +161,7 @@ const FAQManagement = () => {
                                 <option value="Orders">Orders</option>
                                 <option value="Payment">Payment</option>
                                 <option value="Shipping">Shipping</option>
-                            </select>
+                            </Select>
                         </div>
                         <div className="space-y-2">
                             <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Target Audience</label>

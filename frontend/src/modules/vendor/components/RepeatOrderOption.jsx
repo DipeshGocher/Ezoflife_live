@@ -1,4 +1,5 @@
 import React from 'react';
+import Select from '../../../shared/components/Select';
 import { Repeat } from 'lucide-react';
 
 const REPEAT_OPTIONS = [
@@ -36,7 +37,7 @@ const RepeatOrderOption = ({ enabled, frequency, onChange }) => (
         <label htmlFor="repeat-frequency" className="block text-[10px] font-black uppercase tracking-widest text-slate-400">
           How often <span className="text-red-500" aria-hidden="true">*</span>
         </label>
-        <select
+        <Select
           id="repeat-frequency"
           data-testid="repeat-frequency"
           value={frequency}
@@ -46,7 +47,7 @@ const RepeatOrderOption = ({ enabled, frequency, onChange }) => (
           {REPEAT_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
-        </select>
+        </Select>
         <p className="text-[10px] text-slate-500 leading-snug">
           Each repeat is priced at the supplier&apos;s rates on that day. We will notify you, and you pay the platform fee
           to confirm each one. Items the supplier no longer offers are left out.

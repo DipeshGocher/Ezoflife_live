@@ -1,4 +1,5 @@
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
+import Select from '../../../shared/components/Select';
 import { appDialog } from '../../../shared/stores/appDialogStore';
 import React, { useState, useEffect, useMemo } from 'react';
 import { partnershipApi } from '../../../lib/api';
@@ -251,7 +252,7 @@ const PartnershipInquiries = () => {
                 else if (currentStatus === 'Final Proposal') currentStatus = 'Contract Drafting';
 
                 return (
-                    <select
+                    <Select
                         value={currentStatus}
                     onChange={async (e) => {
                         const newStatus = e.target.value;
@@ -273,7 +274,7 @@ const PartnershipInquiries = () => {
                     <option value="Active">Active</option>
                     <option value="Suspended">Suspended</option>
                     <option value="Rejected">Rejected</option>
-                </select>
+                </Select>
                 );
             }
         }

@@ -1,4 +1,5 @@
 import BrandLogo from '../../../shared/components/BrandLogo.jsx';
+import Select from '../../../shared/components/Select';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -329,7 +330,7 @@ const SupplierLaborRequestPage = () => {
                                     {/* Action Select for Supplier / Job Tracking */}
                                      <div className="space-y-4 mt-6 pt-6 border-t border-slate-100">
                                          <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Update Application Status (Job Tracking)</p>
-                                         <select
+                                         <Select
                                              value={viewingApplication.status || 'Submitted'}
                                              onChange={async (e) => {
                                                  const val = e.target.value;
@@ -354,7 +355,7 @@ const SupplierLaborRequestPage = () => {
                                              <option value="Pre-onboarding">Pre-onboarding</option>
                                              <option value="Rejected">Rejected</option>
                                              <option value="Candidate Withdrew">Candidate Withdrew</option>
-                                         </select>
+                                         </Select>
                                      </div>
 
                                      {/* Candidate Notes for Supplier */}

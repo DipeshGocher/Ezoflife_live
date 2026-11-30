@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pick } from './pick.js';
 import jwt from 'jsonwebtoken';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -368,7 +369,7 @@ test.describe('10. recurring supply orders', () => {
 
         // change how often: the server moves the next date
         const before = (await (await request.get(`${API_URL}/recurring-supply`, { headers: { Authorization: `Bearer ${vendor.token}` } })).json()).plans.find((p) => p._id === plan._id);
-        await card.getByTestId('plan-frequency-select').selectOption('Monthly');
+        await pick(card.getByTestId('plan-frequency-select'), 'Monthly');
         await expect(card.getByTestId('plan-frequency')).toHaveText('Every month');
         const afterChange = (await (await request.get(`${API_URL}/recurring-supply`, { headers: { Authorization: `Bearer ${vendor.token}` } })).json()).plans.find((p) => p._id === plan._id);
         expect(afterChange.frequency).toBe('Monthly');

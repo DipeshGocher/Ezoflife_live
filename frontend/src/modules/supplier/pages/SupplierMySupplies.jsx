@@ -1,4 +1,5 @@
 import BrandLogo from '../../../shared/components/BrandLogo.jsx';
+import Select from '../../../shared/components/Select';
 import FieldLabel, { RequiredLegend } from '../../../shared/components/FieldLabel';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -811,7 +812,7 @@ const SupplierMySupplies = () => {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
                                         <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The main category of the product. Choose \"Other\" to request a new category."}>CATEGORY</FieldLabel>
-                                        <select
+                                        <Select
                                           value={editForm.categoryId}
                                           onChange={(e) => setEditForm({...editForm, categoryId: e.target.value})}
                                           className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all cursor-pointer"
@@ -822,7 +823,7 @@ const SupplierMySupplies = () => {
                                                     {cat.mainCategory}
                                                 </option>
                                             ))}
-                                        </select>
+                                        </Select>
                                     </div>
                                     <div className="space-y-1.5 text-left">
                                         <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"A more specific group inside the category."}>SUB CATEGORY</FieldLabel>
@@ -862,7 +863,7 @@ const SupplierMySupplies = () => {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
                                         <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The GST rate charged on this product, for example 5, 12 or 18."}>GST PERCENTAGE (%)</FieldLabel>
-                                        <select
+                                        <Select
                                           value={editForm.gst}
                                           onChange={(e) => setEditForm({...editForm, gst: e.target.value})}
                                           className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all cursor-pointer"
@@ -872,7 +873,7 @@ const SupplierMySupplies = () => {
                                             <option value="12">12%</option>
                                             <option value="18">18%</option>
                                             <option value="28">28%</option>
-                                        </select>
+                                        </Select>
                                     </div>
                                     <div className="space-y-1.5 text-left">
                                         <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"How many units you currently have ready to supply."}>AVAILABLE STOCK</FieldLabel>
@@ -959,14 +960,14 @@ const SupplierMySupplies = () => {
                                     </div>
                                     <div className="space-y-1.5 text-left">
                                         <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Active products can be ordered by vendors. Choose Inactive to pause the product."}>STATUS</FieldLabel>
-                                        <select
+                                        <Select
                                           value={editForm.isActive}
                                           onChange={(e) => setEditForm({...editForm, isActive: e.target.value})}
                                           className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all cursor-pointer"
                                         >
                                             <option value="y">Active</option>
                                             <option value="n">Inactive</option>
-                                        </select>
+                                        </Select>
                                     </div>
                                 </div>
 
@@ -1072,7 +1073,7 @@ const SupplierMySupplies = () => {
                                 <RequiredLegend />
                                 <div className="space-y-1.5 text-left font-sans">
                                     <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"Pick a catalogue product, or choose \"Other\" to submit a brand-new product for admin approval."}>PRODUCT NAME</FieldLabel>
-                                    <select 
+                                    <Select 
                                         required
                                         value={selectedProductOption}
                                         onChange={(e) => handleProductSelect(e.target.value)}
@@ -1085,7 +1086,7 @@ const SupplierMySupplies = () => {
                                             </option>
                                         ))}
                                         <option value="Other">Other</option>
-                                    </select>
+                                    </Select>
                                     {selectedProductOption === 'Other' && (
                                         <input 
                                             type="text"
@@ -1101,7 +1102,7 @@ const SupplierMySupplies = () => {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left font-sans">
                                         <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"The main category of the product. Choose \"Other\" to request a new category."}>CATEGORY</FieldLabel>
-                                        <select
+                                        <Select
                                             required
                                             value={selectedCategoryOption}
                                             onChange={(e) => {
@@ -1120,7 +1121,7 @@ const SupplierMySupplies = () => {
                                                 </option>
                                             ))}
                                             <option value="Other">Other (Create New Category)</option>
-                                        </select>
+                                        </Select>
                                         {selectedCategoryOption === 'Other' && (
                                             <input 
                                                 type="text"
@@ -1134,7 +1135,7 @@ const SupplierMySupplies = () => {
                                     </div>
                                     <div className="space-y-1.5 text-left font-sans">
                                         <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"A more specific group inside the category."}>SUB CATEGORY</FieldLabel>
-                                        <select
+                                        <Select
                                             required
                                             value={selectedSubCategoryOption}
                                             disabled={!selectedCategoryOption}
@@ -1150,7 +1151,7 @@ const SupplierMySupplies = () => {
                                             {selectedCategoryOption && (
                                                 <option value="Other">Other (Create New Sub Category)</option>
                                             )}
-                                        </select>
+                                        </Select>
                                         {selectedSubCategoryOption === 'Other' && (
                                             <input 
                                                 type="text"
@@ -1190,7 +1191,7 @@ const SupplierMySupplies = () => {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
                                         <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"The GST rate charged on this product, for example 5, 12 or 18."}>GST PERCENTAGE (%)</FieldLabel>
-                                        <select
+                                        <Select
                                             value={createForm.gst}
                                             onChange={(e) => setCreateForm({...createForm, gst: e.target.value})}
                                             className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all cursor-pointer"
@@ -1200,7 +1201,7 @@ const SupplierMySupplies = () => {
                                             <option value="12">12%</option>
                                             <option value="18">18%</option>
                                             <option value="28">28%</option>
-                                        </select>
+                                        </Select>
                                     </div>
                                     <div className="space-y-1.5 text-left">
                                         <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"How many units you currently have ready to supply."}>AVAILABLE STOCK</FieldLabel>
@@ -1298,14 +1299,14 @@ const SupplierMySupplies = () => {
                                     </div>
                                     <div className="space-y-1.5 text-left">
                                         <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Active products can be ordered by vendors. Choose Inactive to pause the product."}>STATUS</FieldLabel>
-                                        <select
+                                        <Select
                                             value={createForm.isActive}
                                             onChange={(e) => setCreateForm({...createForm, isActive: e.target.value})}
                                             className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all cursor-pointer"
                                         >
                                             <option value="y">Active</option>
                                             <option value="n">Inactive</option>
-                                        </select>
+                                        </Select>
                                     </div>
                                 </div>
 

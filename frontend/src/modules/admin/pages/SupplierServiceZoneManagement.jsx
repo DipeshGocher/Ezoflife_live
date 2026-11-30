@@ -1,4 +1,5 @@
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
+import Select from '../../../shared/components/Select';
 import { appDialog } from '../../../shared/stores/appDialogStore';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { supplierServiceZoneApi, adminApi } from '../../../lib/api';
@@ -584,7 +585,7 @@ const SupplierServiceZoneManagement = () => {
 
                                     <div className="space-y-1.5">
                                         <label className="text-[9px] font-black text-slate-800 uppercase tracking-widest block ml-1">Platform Fee (Vendor → Supplier Orders)</label>
-                                        <select
+                                        <Select
                                             value={formData.platformFeeMode}
                                             onChange={e => setFormData({...formData, platformFeeMode: e.target.value})}
                                             className="w-full px-4 py-3 bg-white border border-slate-200 hover:border-slate-300 rounded-sm text-[11px] font-bold text-slate-900 focus:bg-white focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all outline-none uppercase tracking-wider cursor-pointer"
@@ -593,7 +594,7 @@ const SupplierServiceZoneManagement = () => {
                                             <option value="PERCENTAGE">Percentage of Goods Value</option>
                                             <option value="FLAT">Flat Fee per Order</option>
                                             <option value="WAIVED">Waived (No Fee)</option>
-                                        </select>
+                                        </Select>
                                     </div>
 
                                     {(formData.platformFeeMode === 'PERCENTAGE' || formData.platformFeeMode === 'FLAT') && (
@@ -645,14 +646,14 @@ const SupplierServiceZoneManagement = () => {
 
                                     <div className="space-y-1.5">
                                         <label className="text-[9px] font-black text-slate-800 uppercase tracking-widest block ml-1">Status</label>
-                                        <select
+                                        <Select
                                             value={formData.isActive}
                                             onChange={e => setFormData({...formData, isActive: e.target.value === 'true'})}
                                             className="w-full px-4 py-3 bg-white border border-slate-200 hover:border-slate-300 rounded-sm text-[11px] font-bold text-slate-900 focus:bg-white focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all outline-none uppercase tracking-wider cursor-pointer"
                                         >
                                             <option value="true">Active</option>
                                             <option value="false">Inactive</option>
-                                        </select>
+                                        </Select>
                                     </div>
                                 </div>
                             </div>

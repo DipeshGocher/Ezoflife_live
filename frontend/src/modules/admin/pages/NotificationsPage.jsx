@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import Select from '../../../shared/components/Select';
 import { useSearchParams } from 'react-router-dom';
 import { 
   Bell, 
@@ -133,7 +134,7 @@ export default function NotificationsPage() {
                             </div>
                             <div className="flex items-center gap-3 bg-white/50 px-4 py-2 rounded-full border border-white">
                                 <Users size={14} className="text-slate-400" />
-                                <select 
+                                <Select 
                                     value={targetAudience}
                                     onChange={(e) => setTargetAudience(e.target.value)}
                                     className="bg-transparent text-[10px] font-black uppercase tracking-widest text-slate-600 outline-none cursor-pointer"
@@ -142,7 +143,7 @@ export default function NotificationsPage() {
                                     <option value="vendors">All Vendors</option>
                                     <option value="suppliers">All Suppliers</option>
                                     <option value="all">Everyone</option>
-                                </select>
+                                </Select>
                             </div>
                         </div>
 

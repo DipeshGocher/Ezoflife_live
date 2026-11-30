@@ -1,4 +1,5 @@
 import React from 'react';
+import { pickOption } from '../../../test-utils/pickOption';
 import { beforeEach, afterEach, test, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -46,7 +47,7 @@ test('many geofences stay collapsed and searchable selections survive filtering'
 });
 test('clearing restrictions submits the existing unrestricted empty-array contract', async () => {
     const user = await open();
-    await user.selectOptions(screen.getAllByRole('combobox')[0], 'Custom');
+    pickOption(screen.getAllByRole('combobox')[0], 'Custom');
     await user.click(screen.getByRole('checkbox', { name: 'Orders', exact: true }));
     await user.click(screen.getByRole('button', { name: 'Geofence restrictions' }));
     await user.click(screen.getByRole('checkbox', { name: 'Location 01', exact: true }));

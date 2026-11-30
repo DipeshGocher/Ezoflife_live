@@ -1,4 +1,5 @@
 import React from 'react';
+import Select from '../../../shared/components/Select';
 import { Zap, Plus, Trash2 } from 'lucide-react';
 import { describeRule, validateExpressRules } from '@/lib/dropoff';
 
@@ -130,9 +131,9 @@ export default function ExpressRulesCard({ rules, onChange, suggestions = [] }) 
                 </div>
                 <div>
                   <label className={labelClass} htmlFor={`rule-before-days-${index}`}>Pickup before cut-off: drop-off</label>
-                  <select id={`rule-before-days-${index}`} data-testid="rule-days-before" value={rule.daysBeforeCutoff} onChange={(e) => update(index, { daysBeforeCutoff: Number(e.target.value) })} className={inputClass}>
+                  <Select id={`rule-before-days-${index}`} data-testid="rule-days-before" value={rule.daysBeforeCutoff} onChange={(e) => update(index, { daysBeforeCutoff: Number(e.target.value) })} className={inputClass}>
                     {DAY_CHOICES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className={labelClass} htmlFor={`rule-before-time-${index}`}>…from <span className="text-red-500">*</span></label>
@@ -140,9 +141,9 @@ export default function ExpressRulesCard({ rules, onChange, suggestions = [] }) 
                 </div>
                 <div>
                   <label className={labelClass} htmlFor={`rule-after-days-${index}`}>Pickup after cut-off: drop-off</label>
-                  <select id={`rule-after-days-${index}`} data-testid="rule-days-after" value={rule.daysAfterCutoff} onChange={(e) => update(index, { daysAfterCutoff: Number(e.target.value) })} className={inputClass}>
+                  <Select id={`rule-after-days-${index}`} data-testid="rule-days-after" value={rule.daysAfterCutoff} onChange={(e) => update(index, { daysAfterCutoff: Number(e.target.value) })} className={inputClass}>
                     {DAY_CHOICES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className={labelClass} htmlFor={`rule-after-time-${index}`}>…from <span className="text-red-500">*</span></label>

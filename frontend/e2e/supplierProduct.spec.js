@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pick } from './pick.js';
 import jwt from 'jsonwebtoken';
 
 /**
@@ -38,14 +39,14 @@ test.describe('11. supplier adds a product with "Other"', () => {
         const form = page.locator('form').filter({ hasText: 'PRODUCT NAME' });
         await expect(form).toBeVisible();
 
-        const selects = form.locator('select');
-        await selects.nth(0).selectOption('Other');
+        const selects = form.locator('[role="combobox"]');
+        await pick(selects.nth(0), 'Other');
         await form.getByPlaceholder('Write Custom Product Name').fill(name);
-        await selects.nth(1).selectOption('Other');
+        await pick(selects.nth(1), 'Other');
         await form.getByPlaceholder('Write Category Name').fill(category);
         // with a new category, the sub-category is typed too
         const subInput = form.getByPlaceholder('Write Sub Category Name');
-        if (!(await subInput.isVisible())) await selects.nth(2).selectOption('Other');
+        if (!(await subInput.isVisible())) await pick(selects.nth(2), 'Other');
         await subInput.fill(sub);
         await form.getByText('WHOLESALE RATE').locator('xpath=ancestor::div[1]').locator('input').fill('125');
         await page.screenshot({ path: 'test-results/supplier-add-other.png' });
@@ -71,8 +72,8 @@ test.describe('11. supplier adds a product with "Other"', () => {
         await page.goto('/supplier/my-supplies');
         await page.getByRole('button', { name: 'Create', exact: true }).click();
         const form = page.locator('form').filter({ hasText: 'PRODUCT NAME' });
-        await form.locator('select').nth(0).selectOption('Other');
-        await form.locator('select').nth(1).selectOption('Other');
+        await pick(form.locator('[role="combobox"]').nth(0), 'Other');
+        await pick(form.locator('[role="combobox"]').nth(1), 'Other');
         await form.getByPlaceholder('Write Category Name').fill(`Cat ${uid()}`);
         await form.getByRole('button', { name: /Create & Submit Product/ }).click();
         // the browser's own required check stops an empty custom name before our message

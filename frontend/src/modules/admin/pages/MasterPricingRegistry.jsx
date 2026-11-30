@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import Select from '../../../shared/components/Select';
 import { 
     Plus, Search, Filter, Download, Zap, Percent, 
     ShieldCheck, Map, Tag, RefreshCw, Save, X, Edit2,
@@ -654,7 +655,7 @@ const MasterPricingRegistry = () => {
                         <div className="flex items-end gap-2 flex-wrap">
                             {/* Region Select */}
                             <FilterField label="Region" info="Shows the price rows for one service area. While an area is selected, Synchronize updates only that area; All regions covers every area.">
-                            <select 
+                            <Select 
                                 value={selectedArea}
                                 onChange={(e) => setSelectedArea(e.target.value)}
                                 className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-sm text-[9px] font-black uppercase tracking-tight outline-none focus:bg-white focus:border-slate-300 transition-all cursor-pointer text-slate-900"
@@ -663,7 +664,7 @@ const MasterPricingRegistry = () => {
                                 {areas.map(area => (
                                     <option key={area._id} value={area._id}>{area.areaName}</option>
                                 ))}
-                            </select>
+                            </Select>
                             </FilterField>
 
                             {/* Category Input */}

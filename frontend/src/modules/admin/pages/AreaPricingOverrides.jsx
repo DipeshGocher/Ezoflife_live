@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import Select from '../../../shared/components/Select';
 import { masterServiceApi, areaOverrideApi, categoryApi, BASE_URL } from '../../../lib/api';
 import { toast } from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -129,7 +130,7 @@ const AreaPricingOverrides = () => {
                     <FilterLabel label="Service region" className="mb-1 ml-1" info="Choose the service area whose price overrides you want to view and edit. Overrides apply only to customers in that area." />
                     <div className="relative group">
                         <MapPin size={20} className="absolute left-5 top-1/2 -translate-y-1/2 text-primary group-hover:scale-110 transition-transform" />
-                        <select 
+                        <Select 
                             value={selectedAreaId}
                             onChange={e => setSelectedAreaId(e.target.value)}
                             className="w-full pl-14 pr-10 py-5 bg-white border border-slate-200 rounded-[2rem] font-bold text-sm text-slate-900 outline-none focus:ring-4 focus:ring-primary/5 focus:border-primary transition-all appearance-none cursor-pointer shadow-sm"
@@ -138,8 +139,7 @@ const AreaPricingOverrides = () => {
                             {areas.map(a => (
                                 <option key={a._id} value={a._id}>{a.name} ({a.city || 'Regional'})</option>
                             ))}
-                        </select>
-                        <ChevronRight size={20} className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none rotate-90" />
+                        </Select>
                     </div>
                 </div>
 

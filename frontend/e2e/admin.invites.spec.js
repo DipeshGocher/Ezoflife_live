@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pick } from './pick.js';
 import jwt from 'jsonwebtoken';
 import { readFileSync, existsSync } from 'node:fs';
 import { MAIL_OUTBOX } from './stack.js';
@@ -65,7 +66,7 @@ test('a master admin invites someone to a role', async ({ page, baseURL }) => {
     await page.getByPlaceholder('e.g. Doe').fill(INVITEE.last);
     await page.getByPlaceholder('john.doe@company.com').fill(INVITEE.email);
     await page.getByPlaceholder('9999999999').fill(INVITEE.phone);
-    await page.locator('form select').first().selectOption(INVITEE.role);
+    await pick(page.locator('form [role="combobox"]').first(), INVITEE.role);
     await expect(page.getByText('Support Tickets', { exact: true }).first()).toBeVisible();
     await page.getByRole('button', { name: /generate invitation/i }).click();
 

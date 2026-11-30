@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import Select from '../../../shared/components/Select';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { jobApi, authApi } from '../../../lib/api';
@@ -867,7 +868,7 @@ const CreateJobRequisition = () => {
                       <div className="grid grid-cols-2 gap-2">
                         <div className="space-y-1">
                           <span className="text-[8px] text-slate-400 font-bold ml-1">Min</span>
-                          <select
+                          <Select
                             value={tempForm.minSalary}
                             onChange={(e) => {
                               const newMin = e.target.value;
@@ -883,11 +884,11 @@ const CreateJobRequisition = () => {
                             {SALARY_OPTIONS.map(val => (
                               <option key={val} value={val}>₹{val.toLocaleString('en-IN')}</option>
                             ))}
-                          </select>
+                          </Select>
                         </div>
                         <div className="space-y-1">
                           <span className="text-[8px] text-slate-400 font-bold ml-1">Max</span>
-                          <select
+                          <Select
                             value={tempForm.maxSalary}
                             disabled={!tempForm.minSalary}
                             onChange={(e) => setTempForm({ ...tempForm, maxSalary: e.target.value })}
@@ -899,7 +900,7 @@ const CreateJobRequisition = () => {
                               .map(val => (
                                 <option key={val} value={val}>₹{val.toLocaleString('en-IN')}</option>
                               ))}
-                          </select>
+                          </Select>
                         </div>
                       </div>
                     </div>
@@ -910,7 +911,7 @@ const CreateJobRequisition = () => {
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <span className="text-[8px] text-slate-400 font-bold ml-1">Start Time</span>
-                          <select
+                          <Select
                             value={tempForm.shiftStartTime}
                             onChange={(e) => setTempForm({ ...tempForm, shiftStartTime: e.target.value })}
                             className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:border-slate-400 transition-all"
@@ -918,11 +919,11 @@ const CreateJobRequisition = () => {
                             {TIME_OPTIONS_48.map(t => (
                               <option key={t} value={format12hTo24h(t)}>{t}</option>
                             ))}
-                          </select>
+                          </Select>
                         </div>
                         <div>
                           <span className="text-[8px] text-slate-400 font-bold ml-1">End Time</span>
-                          <select
+                          <Select
                             value={tempForm.shiftEndTime}
                             onChange={(e) => setTempForm({ ...tempForm, shiftEndTime: e.target.value })}
                             className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:border-slate-400 transition-all"
@@ -930,7 +931,7 @@ const CreateJobRequisition = () => {
                             {TIME_OPTIONS_48.map(t => (
                               <option key={t} value={format12hTo24h(t)}>{t}</option>
                             ))}
-                          </select>
+                          </Select>
                         </div>
                       </div>
                     </div>

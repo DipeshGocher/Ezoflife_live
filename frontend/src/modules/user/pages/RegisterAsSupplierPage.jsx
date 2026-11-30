@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import Select from '../../../shared/components/Select';
 import FieldLabel, { RequiredLegend } from '../../../shared/components/FieldLabel';
 import StickyCta from '../../../shared/components/StickyCta';
 import { useNavigate } from 'react-router-dom';
@@ -962,7 +963,7 @@ const RegisterAsSupplierPage = () => {
                         <div className="space-y-1.5">
                             <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The city your warehouse delivers from."}>City</FieldLabel>
                             <div className="relative">
-                                <select 
+                                <Select 
                                     required
                                     className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 outline-none appearance-none cursor-pointer focus:bg-white focus:border-primary/40 focus:ring-4 focus:ring-primary/5 transition-all"
                                     value={selectedCity}
@@ -970,10 +971,7 @@ const RegisterAsSupplierPage = () => {
                                 >
                                     <option value="">Select City</option>
                                     {uniqueCities.map(city => <option key={city} value={city}>{city}</option>)}
-                                </select>
-                                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                                    <span className="material-symbols-outlined text-sm">expand_more</span>
-                                </div>
+                                </Select>
                             </div>
                         </div>
 
@@ -981,7 +979,7 @@ const RegisterAsSupplierPage = () => {
                         <div className="space-y-1.5">
                             <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The service zone inside that city that you can serve."}>Delivery Zone</FieldLabel>
                             <div className="relative">
-                                <select 
+                                <Select 
                                     required
                                     disabled={!selectedCity}
                                     className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 outline-none appearance-none disabled:opacity-50 cursor-pointer focus:bg-white focus:border-primary/40 focus:ring-4 focus:ring-primary/5 transition-all"
@@ -990,10 +988,7 @@ const RegisterAsSupplierPage = () => {
                                 >
                                     <option value="">Select Zone</option>
                                     {filteredZones.map(zone => <option key={zone._id} value={zone.areaName}>{zone.areaName}</option>)}
-                                </select>
-                                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                                    <span className="material-symbols-outlined text-sm">expand_more</span>
-                                </div>
+                                </Select>
                             </div>
                         </div>
 
@@ -1001,7 +996,7 @@ const RegisterAsSupplierPage = () => {
                         <div className="space-y-1.5">
                             <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The area (pincode) you deliver to, so vendors nearby can find you."}>Delivery Area (Pincode)</FieldLabel>
                             <div className="relative">
-                                <select 
+                                <Select 
                                     required
                                     disabled={!selectedZone}
                                     className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 outline-none appearance-none disabled:opacity-50 cursor-pointer focus:bg-white focus:border-primary/40 focus:ring-4 focus:ring-primary/5 transition-all"
@@ -1010,10 +1005,7 @@ const RegisterAsSupplierPage = () => {
                                 >
                                     <option value="">Select Area / Pincode</option>
                                     {availablePincodes.map(pin => <option key={pin} value={pin}>{pin}</option>)}
-                                </select>
-                                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                                    <span className="material-symbols-outlined text-sm">expand_more</span>
-                                </div>
+                                </Select>
                             </div>
                         </div>
                     </div>

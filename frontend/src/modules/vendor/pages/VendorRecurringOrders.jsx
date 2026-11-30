@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import Select from '../../../shared/components/Select';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { ArrowLeft, Repeat, Pause, Play, Trash2, CalendarClock, CreditCard, AlertCircle } from 'lucide-react';
@@ -193,7 +194,7 @@ const VendorRecurringOrders = () => {
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <label className="sr-only" htmlFor={`freq-${plan._id}`}>How often</label>
-                  <select
+                  <Select
                     id={`freq-${plan._id}`}
                     data-testid="plan-frequency-select"
                     value={plan.frequency}
@@ -202,7 +203,7 @@ const VendorRecurringOrders = () => {
                     className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold"
                   >
                     {frequencies.map((f) => <option key={f} value={f}>{FREQUENCY_LABEL[f] || f}</option>)}
-                  </select>
+                  </Select>
 
                   {plan.status === 'Active' ? (
                     <button

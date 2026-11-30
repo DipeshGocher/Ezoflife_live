@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import Select from '../../../shared/components/Select';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-hot-toast';
 import { authApi, adminApi } from '../../../lib/api';
@@ -291,7 +292,7 @@ const AdminSettings = () => {
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                         <div className="space-y-2">
                                             <label className="text-[10px] font-black uppercase tracking-widest text-white/40 ml-1">Location Type</label>
-                                            <select 
+                                            <Select 
                                                 value={newAddress.type}
                                                 onChange={(e) => setNewAddress({...newAddress, type: e.target.value})}
                                                 className="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-sm font-bold focus:bg-white/10 outline-none transition-all appearance-none"
@@ -299,7 +300,7 @@ const AdminSettings = () => {
                                                 <option className="text-slate-900" value="Office">Office</option>
                                                 <option className="text-slate-900" value="Warehouse">Warehouse</option>
                                                 <option className="text-slate-900" value="Store">Store</option>
-                                            </select>
+                                            </Select>
                                         </div>
                                         <div className="md:col-span-2 space-y-2">
                                             <label className="text-[10px] font-black uppercase tracking-widest text-white/40 ml-1">Complete Address</label>

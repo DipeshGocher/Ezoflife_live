@@ -1,4 +1,5 @@
 import { appDialog } from '../../../shared/stores/appDialogStore';
+import Select from '../../../shared/components/Select';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { adApi, UPLOADS_URL } from '../../../lib/api';
@@ -240,7 +241,7 @@ const AdminAdvertisementPage = () => {
                                 </div>
                                 <div>
                                     <label htmlFor="splash-audience" className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-2 px-1">Show in</label>
-                                    <select
+                                    <Select
                                         id="splash-audience"
                                         value={audience}
                                         onChange={(e) => setAudience(e.target.value)}
@@ -249,7 +250,7 @@ const AdminAdvertisementPage = () => {
                                         {Object.entries(AUDIENCE_LABELS).map(([value, label]) => (
                                             <option key={value} value={value}>{label}</option>
                                         ))}
-                                    </select>
+                                    </Select>
                                 </div>
                                 <p className="col-span-2 text-[10px] font-semibold text-slate-400 leading-relaxed">
                                     Shown full-screen when the app is opened, before the login page, once per session
@@ -405,7 +406,7 @@ const AdminAdvertisementPage = () => {
                                                             className="w-12 bg-slate-50 rounded-lg px-1.5 py-1 text-[11px] font-bold text-slate-700 text-center outline-none focus:ring-2 focus:ring-primary/20"
                                                         />
                                                         <span className="text-[9px] font-black text-slate-400 uppercase">sec</span>
-                                                        <select
+                                                        <Select
                                                             aria-label={`App for ${ad.title}`}
                                                             value={ad.audience || 'all'}
                                                             onChange={(e) => handleSplashSettings(ad, { audience: e.target.value })}
@@ -414,7 +415,7 @@ const AdminAdvertisementPage = () => {
                                                             {Object.entries(AUDIENCE_LABELS).map(([value, label]) => (
                                                                 <option key={value} value={value}>{label}</option>
                                                             ))}
-                                                        </select>
+                                                        </Select>
                                                     </div>
                                                 )}
                                             </td>

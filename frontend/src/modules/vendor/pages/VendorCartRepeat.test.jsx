@@ -1,4 +1,5 @@
 import React from 'react';
+import { pickOption, openOptions } from '../../../test-utils/pickOption';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -62,17 +63,17 @@ describe('"Repeat this order" on the supply cart', () => {
     renderCart();
     fireEvent.click(await screen.findByTestId('repeat-toggle'));
     const select = screen.getByTestId('repeat-frequency');
-    expect([...select.options].map((o) => [o.value, o.textContent])).toEqual([
+    expect(openOptions(select)).toEqual([
       ['Weekly', 'Every week'], ['Fortnightly', 'Every 2 weeks'], ['Monthly', 'Every month'],
     ]);
-    expect(select.value).toBe('Weekly');
+    expect(select.getAttribute('data-value')).toBe('Weekly');
     expect(screen.getByTestId('repeat-option').textContent).toContain('*');
   });
 
   it('the chosen frequency is sent with the order and the vendor is told it will repeat', async () => {
     renderCart();
     fireEvent.click(await screen.findByTestId('repeat-toggle'));
-    fireEvent.change(screen.getByTestId('repeat-frequency'), { target: { value: 'Monthly' } });
+    pickOption(screen.getByTestId('repeat-frequency'), 'Monthly');
     api.placeOrder.mockResolvedValue({ orders: [{ _id: 'o1' }], platformFeeAmount: 0, razorpayOrderId: null, recurringPlan: { _id: 'p1', frequency: 'Monthly' } });
     fireEvent.click(placeButton());
     await waitFor(() => expect(api.placeOrder).toHaveBeenCalledTimes(1));

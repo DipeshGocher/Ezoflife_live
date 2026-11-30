@@ -1,4 +1,5 @@
 import { appDialog } from '../../../shared/stores/appDialogStore';
+import Select from '../../../shared/components/Select';
 import FieldLabel from '../../../shared/components/FieldLabel';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -277,7 +278,7 @@ const JobManagerPage = () => {
                                                 View Resume
                                             </a>
                                             <div className="flex-1 flex gap-1.5 items-center">
-                                                <select
+                                                <Select
                                                     value={app.status || 'Submitted'}
                                                     onChange={(e) => handleUpdateAppStatus(app._id, e.target.value)}
                                                     className="w-full py-4 px-3 bg-slate-100 text-slate-900 rounded-2xl text-[9px] font-black uppercase tracking-widest border border-transparent focus:bg-white focus:border-slate-900/10 outline-none cursor-pointer text-center"
@@ -292,7 +293,7 @@ const JobManagerPage = () => {
                                                     <option value="Pre-onboarding">Pre-onboarding</option>
                                                     <option value="Rejected">Rejected</option>
                                                     <option value="Candidate Withdrew">Candidate Withdrew</option>
-                                                </select>
+                                                </Select>
                                             </div>
                                             {app.status !== 'Rejected' && app.status !== 'Candidate Withdrew' && (
                                                 <button 
@@ -374,7 +375,7 @@ const JobManagerPage = () => {
                                     <div className="grid grid-cols-2 gap-4">
                                         <div>
                                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4 mb-2 block">Job Type</label>
-                                            <select 
+                                            <Select 
                                                 value={form.type}
                                                 onChange={e => setForm({...form, type: e.target.value})}
                                                 className="w-full bg-slate-50 border-transparent rounded-[1.5rem] p-5 text-sm font-bold"
@@ -383,7 +384,7 @@ const JobManagerPage = () => {
                                                 <option>Part-time</option>
                                                 <option>Contract</option>
                                                 <option>Internship</option>
-                                            </select>
+                                            </Select>
                                         </div>
                                         <div>
                                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4 mb-2 block">Salary</label>

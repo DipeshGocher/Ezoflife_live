@@ -1,4 +1,5 @@
 import { matchesFilter } from '../utils/filters';
+import Select from '../../../shared/components/Select';
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { categoryApi } from '../../../lib/api';
@@ -485,14 +486,14 @@ const CategoryManagement = () => {
 
                                 <div className="space-y-1.5">
                                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Status</label>
-                                    <select
+                                    <Select
                                         value={formData.isActive}
                                         onChange={e => setFormData({...formData, isActive: e.target.value === 'true'})}
                                         className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-sm text-[11px] font-bold text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none uppercase tracking-wider cursor-pointer"
                                     >
                                         <option value="true">Active</option>
                                         <option value="false">Inactive</option>
-                                    </select>
+                                    </Select>
                                 </div>
                             </div>
 

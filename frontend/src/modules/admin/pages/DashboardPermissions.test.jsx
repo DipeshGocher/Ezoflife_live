@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pickOption } from '../../../test-utils/pickOption';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Dashboard from './Dashboard';
@@ -35,8 +36,7 @@ it('waits for both custom dates without replacing the filter form with an error'
     dashboardApi.getAnalytics.mockResolvedValue(scopedAnalytics);
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     await screen.findByText(/Accounts, orders and support reflect/);
-    const range = screen.getByDisplayValue('Last 7 Days');
-    fireEvent.change(range, { target: { value: 'Custom Range' } });
+    pickOption(screen.getAllByText('Last 7 Days').map((n) => n.closest('button')).find(Boolean), 'Custom Range');
     expect(await screen.findByText(/Select both dates to update the report/)).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(dashboardApi.getAnalytics).toHaveBeenCalledTimes(1);
@@ -49,7 +49,7 @@ it('polls with the currently selected filters and removes the extra analytics ta
     dashboardApi.getAnalytics.mockResolvedValue(scopedAnalytics);
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     await screen.findByRole('heading', { name: 'Active orders' });
-    fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'B2C' } });
+    pickOption(screen.getByLabelText('Channel'), 'B2C');
     await waitFor(() => expect(dashboardApi.getAnalytics).toHaveBeenLastCalledWith(expect.objectContaining({ channel: 'B2C' }), expect.anything()));
     await screen.findByRole('heading', { name: 'Active orders' });
     await act(async () => { await poll(); });
@@ -65,11 +65,11 @@ it('does not let an older filter response overwrite the latest selection', async
     let resolveOld;
     dashboardApi.getAnalytics.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; })).mockResolvedValue(scopedAnalytics);
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'B2C' } });
+    pickOption(screen.getByLabelText('Channel'), 'B2C');
     await screen.findByRole('heading', { name: 'Active orders' });
     await act(async () => resolveOld({ ...scopedAnalytics, data: { ...scopedAnalytics.data, activeOrders: { total: 999, b2c: 999, b2b: 0 } } }));
     expect(screen.queryByText('999')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Channel')).toHaveValue('B2C');
+    expect(screen.getByLabelText('Channel').getAttribute('data-value')).toBe('B2C');
 });
 
 it('keeps filters available after refresh fails and requires a new successful result', async () => {

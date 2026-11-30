@@ -1,4 +1,5 @@
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
+import Select from '../../../shared/components/Select';
 import { appDialog } from '../../../shared/stores/appDialogStore';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { vendorMasterSupplyApi, vendorSupplyCategoryApi, mediaApi } from '../../../lib/api';
@@ -661,7 +662,7 @@ const VendorProductTableManagement = () => {
 
                                 <div className="space-y-1.5 col-span-2">
                                     <label className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Category & Sub Category *</label>
-                                    <select required
+                                    <Select required
                                         value={formData.categoryId}
                                         onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
                                         className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-sm text-xs font-bold text-slate-800 focus:bg-white focus:border-slate-900 transition-all outline-none uppercase tracking-widest"
@@ -671,7 +672,7 @@ const VendorProductTableManagement = () => {
                                                 {cat.mainCategory} — {cat.subCategory}
                                             </option>
                                         ))}
-                                    </select>
+                                    </Select>
                                 </div>
 
                                 <div className="space-y-1.5">
@@ -773,14 +774,14 @@ const VendorProductTableManagement = () => {
 
                                 <div className="space-y-1.5 col-span-2">
                                     <label className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Active Status</label>
-                                    <select
+                                    <Select
                                         value={formData.isActive}
                                         onChange={(e) => setFormData({ ...formData, isActive: e.target.value })}
                                         className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-sm text-xs font-bold text-slate-800 focus:bg-white focus:border-slate-900 transition-all outline-none uppercase tracking-widest"
                                     >
                                         <option value="y">Active (Y)</option>
                                         <option value="n">Inactive (N)</option>
-                                    </select>
+                                    </Select>
                                 </div>
 
                                 <div className="space-y-1.5 col-span-2">

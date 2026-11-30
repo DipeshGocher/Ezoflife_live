@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import Select from '../../../shared/components/Select';
 import { promotionApi, BASE_URL } from '../../../lib/api';
 import { toast } from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -243,7 +244,7 @@ const AdminGeofencePromotion = () => {
                                 {/* Zone Name (Dropdown) */}
                                 <div className="space-y-1.5">
                                     <label className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Zone Name *</label>
-                                    <select 
+                                    <Select 
                                         required
                                         value={formData.geofence_id}
                                         onChange={(e) => setFormData({ ...formData, geofence_id: e.target.value })}
@@ -254,13 +255,13 @@ const AdminGeofencePromotion = () => {
                                         {areas.map(area => (
                                             <option key={area._id} value={area._id}>{area.areaName}</option>
                                         ))}
-                                    </select>
+                                    </Select>
                                 </div>
 
                                 {/* Promotion Code (Dropdown) */}
                                 <div className="space-y-1.5">
                                     <label className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Promotion Code *</label>
-                                    <select
+                                    <Select
                                         required
                                         value={formData.code}
                                         onChange={(e) => setFormData({ ...formData, code: e.target.value })}
@@ -270,20 +271,20 @@ const AdminGeofencePromotion = () => {
                                         {allPromotions.map(promo => (
                                             <option key={promo._id} value={promo.code}>{promo.code}</option>
                                         ))}
-                                    </select>
+                                    </Select>
                                 </div>
 
                                 {/* Status */}
                                 <div className="space-y-1.5">
                                     <label className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">Status *</label>
-                                    <select
+                                    <Select
                                         value={formData.status}
                                         onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                                         className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-sm text-xs font-bold text-slate-800 focus:bg-white focus:border-slate-900 transition-all outline-none cursor-pointer uppercase tracking-wider"
                                     >
                                         <option value="Active">Active</option>
                                         <option value="Paused">Inactive</option>
-                                    </select>
+                                    </Select>
                                 </div>
                             </div>
 

@@ -1,4 +1,5 @@
 import { filterValues, matchesFilter, matchesUserSearch, vendorRegistrationType } from '../utils/filters';
+import Select from '../../../shared/components/Select';
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
 import React, { useEffect, useState, useMemo } from 'react';
 import { 
@@ -1085,7 +1086,7 @@ export default function Users() {
                                         </div>
                                         <div className="space-y-1.5">
                                             <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Business Entity Type</label>
-                                            <select
+                                            <Select
                                                 value={editingUser.businessType || ''}
                                                 onChange={(e) => setEditingUser({...editingUser, businessType: e.target.value})}
                                                 className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold outline-none focus:border-slate-900 transition-all"
@@ -1096,7 +1097,7 @@ export default function Users() {
                                                 <option value="Pvt Ltd">Pvt Ltd</option>
                                                 <option value="Franchise">Franchise</option>
                                                 <option value="Unregistered/Local">Unregistered/Local</option>
-                                            </select>
+                                            </Select>
                                         </div>
                                         <div className="space-y-1.5">
                                             <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Phone Number</label>

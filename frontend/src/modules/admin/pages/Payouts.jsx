@@ -1,4 +1,5 @@
 import { appDialog } from '../../../shared/stores/appDialogStore';
+import Select from '../../../shared/components/Select';
 import { BASE_URL } from '../../../lib/api';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -447,11 +448,10 @@ export default function Payments() {
               {tabKey === 'vendor' && (
                 <FilterField label="Settlement cycle (setting)" info="Not a filter: this changes how often vendors are paid (it is saved immediately) and is used to show each vendor's next settlement date.">
                 <div className="relative flex items-center w-[180px]">
-                  <select value={settlementCycle} onChange={(e) => saveSettlementCycle(e.target.value)} aria-label="Settlement cycle"
+                  <Select value={settlementCycle} onChange={(e) => saveSettlementCycle(e.target.value)} aria-label="Settlement cycle"
                     className="w-full appearance-none bg-slate-50 border border-slate-200/80 rounded-sm pl-4 pr-10 py-1.5 text-[10px] font-bold uppercase text-slate-800 outline-none cursor-pointer">
                     {CYCLES.map(c => <option key={c} value={c}>Cycle: {c}</option>)}
-                  </select>
-                  <ChevronDown size={12} className="absolute right-3 pointer-events-none text-slate-400" />
+                  </Select>
                 </div>
                 </FilterField>
               )}
@@ -479,10 +479,10 @@ export default function Payments() {
                 placeholder="UTR / UPI reference" className="mt-1 w-full border border-slate-200 rounded-sm px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-slate-900" />
             </label>
             <label className="block text-[10px] font-black uppercase text-slate-500">Method
-              <select value={payForm.paymentMethod} onChange={e => setPayForm({ ...payForm, paymentMethod: e.target.value })}
+              <Select value={payForm.paymentMethod} onChange={e => setPayForm({ ...payForm, paymentMethod: e.target.value })}
                 className="mt-1 w-full border border-slate-200 rounded-sm px-3 py-2 text-sm font-bold text-slate-900 outline-none">
                 {['UPI', 'Bank Transfer', 'Cash', 'Cheque'].map(m => <option key={m}>{m}</option>)}
-              </select>
+              </Select>
             </label>
             <button type="submit" className="w-full py-3 bg-slate-900 text-white rounded-sm text-[10px] font-black uppercase tracking-widest">Save Payout</button>
           </form>

@@ -1,4 +1,5 @@
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
+import Select from '../../../shared/components/Select';
 import { appDialog } from '../../../shared/stores/appDialogStore';
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -229,7 +230,7 @@ const AdminBrandInquiries = () => {
             key: '_id',
             align: 'right',
             render: (val, row) => (
-                <select
+                <Select
                     value={row.status || 'Creative Pending Review'}
                     onChange={async (e) => {
                         const newStatus = e.target.value;
@@ -251,7 +252,7 @@ const AdminBrandInquiries = () => {
                     <option value="Campaign Ended">Campaign Ended</option>
                     <option value="Paused by Admin">Paused by Admin</option>
                     <option value="Rejected">Rejected</option>
-                </select>
+                </Select>
             )
         }
     ], [fetchInquiries]);

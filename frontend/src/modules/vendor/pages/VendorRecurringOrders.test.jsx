@@ -1,4 +1,5 @@
 import React from 'react';
+import { pickOption } from '../../../test-utils/pickOption';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -76,7 +77,7 @@ describe('Recurring Orders page', () => {
 
   it('changing how often sends the new frequency', async () => {
     renderPage();
-    fireEvent.change(await screen.findByTestId('plan-frequency-select'), { target: { value: 'Monthly' } });
+    pickOption(await screen.findByTestId('plan-frequency-select'), 'Monthly');
     await waitFor(() => expect(api.update).toHaveBeenCalledWith('p1', { frequency: 'Monthly' }));
   });
 

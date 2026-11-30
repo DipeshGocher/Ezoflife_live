@@ -1,4 +1,5 @@
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
+import Select from '../../../shared/components/Select';
 import React, { useState, useEffect } from 'react';
 import { motion, motion as Motion, AnimatePresence } from 'framer-motion';
 import { Plus, X, UserPlus, MapPin, RotateCw } from 'lucide-react';
@@ -343,7 +344,7 @@ export default function AdminRolesManagement() {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
                                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Assigned Role</label>
-                                        <select 
+                                        <Select 
                                             value={formData.role}
                                             onChange={e => handleRoleChange(e.target.value)}
                                             className="w-full px-4 py-3 bg-slate-50 border border-slate-200/80 rounded-2xl text-xs font-bold text-slate-900 outline-none cursor-pointer focus:bg-white focus:border-slate-900 transition-all appearance-none"
@@ -356,11 +357,11 @@ export default function AdminRolesManagement() {
                                             <option value="Growth & Marketing Admin">Growth & Marketing Admin</option>
                                             <option value="HR">HR</option>
                                             <option value={CUSTOM_ROLE}>Custom Role</option>
-                                        </select>
+                                        </Select>
                                     </div>
                                     <div className="space-y-1.5">
                                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Access Type</label>
-                                        <select 
+                                        <Select 
                                             value={formData.accessType}
                                             disabled={!!FORCED_ACCESS_TYPE[formData.role]}
                                             onChange={e => setFormData({ ...formData, accessType: e.target.value })}
@@ -368,7 +369,7 @@ export default function AdminRolesManagement() {
                                         >
                                             <option value="Read/Write">Read/Write Access</option>
                                             <option value="Read-Only">Read-Only Access</option>
-                                        </select>
+                                        </Select>
                                     </div>
                                 </div>
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import Select from '../../../shared/components/Select';
 import { ticketApi } from '../../../lib/api';
 
 export default function TicketAssignment({ ticket, onUpdated }) {
@@ -24,10 +25,10 @@ export default function TicketAssignment({ ticket, onUpdated }) {
   return <div className="px-6 py-3 border-b border-slate-100 bg-white text-xs space-y-2">
     <p className="font-bold">Owner: {ticket.assignedTo?.displayName || 'Unassigned'}</p>
     {!['Resolved', 'Closed'].includes(ticket.status) && <div className="flex gap-2 flex-wrap">
-      <label>Assign to <select aria-label="Ticket owner" value={assignee} onChange={event => setAssignee(event.target.value)} className="ml-2 border border-slate-200 rounded-sm p-2">
+      <label>Assign to <Select aria-label="Ticket owner" value={assignee} onChange={event => setAssignee(event.target.value)} className="ml-2 border border-slate-200 rounded-sm p-2">
         <option value="">Unassigned</option>
         {staff.map(user => <option key={user._id} value={user._id}>{user.displayName} ({user.workload} open)</option>)}
-      </select></label>
+      </Select></label>
       <input aria-label="Assignment reason" maxLength={1000} placeholder="Assignment reason" value={reason} onChange={event => setReason(event.target.value)} className="border border-slate-200 rounded-sm p-2" />
       <button disabled={saving || !reason.trim()} onClick={save} className="bg-slate-900 text-white px-3 py-2 rounded-sm disabled:opacity-50">{saving ? 'Saving…' : 'Save assignment'}</button>
     </div>}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import Select from '../../../shared/components/Select';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -341,7 +342,7 @@ export default function AdminVendorDetail() {
                     <div className="space-y-6">
                         <div className="space-y-2">
                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">Document Type</label>
-                            <select 
+                            <Select 
                                 value={docType}
                                 onChange={(e) => setDocType(e.target.value)}
                                 className="w-full bg-slate-50 border border-slate-100 p-4 rounded-2xl outline-none focus:ring-2 ring-primary/10 text-sm font-bold text-slate-900"
@@ -352,7 +353,7 @@ export default function AdminVendorDetail() {
                                 <option>Trade License</option>
                                 <option>Identity Proof</option>
                                 <option>Other</option>
-                            </select>
+                            </Select>
                         </div>
 
                         <div className="space-y-2">

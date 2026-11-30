@@ -1,4 +1,5 @@
 import { matchesFilter } from '../utils/filters';
+import Select from '../../../shared/components/Select';
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
 import { appDialog } from '../../../shared/stores/appDialogStore';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -562,7 +563,7 @@ const MasterServiceManagement = () => {
                                         <div className="space-y-1.5 flex-1">
                                             <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Main Category</label>
                                             <div className="relative">
-                                                <select 
+                                                <Select 
                                                     required
                                                     className="w-full px-4 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-sm text-sm sm:text-xs font-bold text-slate-900 outline-none appearance-none cursor-pointer focus:bg-white focus:border-slate-900 transition-all"
                                                     value={selectedMain}
@@ -573,10 +574,7 @@ const MasterServiceManagement = () => {
                                                 >
                                                     <option value="">Select Category</option>
                                                     {mainCategoryList.map(m => <option key={m} value={m}>{m}</option>)}
-                                                </select>
-                                                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                                                    <ChevronDown size={14} />
-                                                </div>
+                                                </Select>
                                             </div>
                                         </div>
 
@@ -584,7 +582,7 @@ const MasterServiceManagement = () => {
                                         <div className="space-y-1.5 flex-1">
                                             <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Sub Category</label>
                                             <div className="relative">
-                                                <select 
+                                                <Select 
                                                     required
                                                     disabled={!selectedMain}
                                                     className="w-full px-4 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-sm text-sm sm:text-xs font-bold text-slate-900 outline-none appearance-none disabled:opacity-50 cursor-pointer focus:bg-white focus:border-slate-900 transition-all"
@@ -601,10 +599,7 @@ const MasterServiceManagement = () => {
                                                 >
                                                     <option value="">Select Sub Category</option>
                                                     {subCategoryList.map(s => <option key={s._id} value={s._id}>{s.subCategory}</option>)}
-                                                </select>
-                                                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                                                    <ChevronDown size={14} />
-                                                </div>
+                                                </Select>
                                             </div>
                                         </div>
                                     </div>
@@ -647,7 +642,7 @@ const MasterServiceManagement = () => {
                                         {/* Seasonality */}
                                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Seasonality</label>
                                         <div className="relative">
-                                            <select 
+                                            <Select 
                                                 required
                                                 value={formData.seasonality}
                                                 onChange={e => setFormData({...formData, seasonality: e.target.value})}
@@ -657,10 +652,7 @@ const MasterServiceManagement = () => {
                                                 <option value="Summer">Summer</option>
                                                 <option value="Winter">Winter</option>
                                                 <option value="Monsoon">Monsoon</option>
-                                            </select>
-                                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                                                <ChevronDown size={14} />
-                                            </div>
+                                            </Select>
                                         </div>
                                     </div>
 
@@ -718,7 +710,7 @@ const MasterServiceManagement = () => {
                                         {/* GST (%) */}
                                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">GST (%)</label>
                                         <div className="relative">
-                                            <select 
+                                            <Select 
                                                 required
                                                 value={formData.gst}
                                                 onChange={e => {
@@ -730,10 +722,7 @@ const MasterServiceManagement = () => {
                                                 {[0, 5, 12, 18, 28].map(rate => (
                                                     <option key={rate} value={rate}>{rate}%</option>
                                                 ))}
-                                            </select>
-                                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                                                <ChevronDown size={14} />
-                                            </div>
+                                            </Select>
                                         </div>
                                     </div>
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { pickOption } from '../../../test-utils/pickOption';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -70,7 +71,7 @@ describe('Admin broadcast page', () => {
     renderPage('maintenance');
     expect(screen.queryByPlaceholderText('e.g. FRESH20')).toBeNull();
 
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'vendors' } });
+    pickOption(screen.getByRole('combobox'), 'vendors');
     fireEvent.click(screen.getByRole('button', { name: /Broadcast Notification/i }));
 
     await waitFor(() => expect(broadcast).toHaveBeenCalled());

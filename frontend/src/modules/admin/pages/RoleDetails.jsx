@@ -1,4 +1,5 @@
 import { appDialog } from '../../../shared/stores/appDialogStore';
+import Select from '../../../shared/components/Select';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { jobApi } from '../../../lib/api';
@@ -356,7 +357,7 @@ export default function RoleDetails() {
                                 {/* Target Role Selection */}
                                 <div className="space-y-2">
                                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-0.5">Target Role *</label>
-                                    <select
+                                    <Select
                                         value={targetRole}
                                         onChange={(e) => setTargetRole(e.target.value)}
                                         className="w-full bg-slate-50 border border-slate-200 rounded-sm px-4 py-3 text-xs font-bold text-slate-900 focus:bg-white focus:border-slate-400 transition-all outline-none cursor-pointer"
@@ -365,7 +366,7 @@ export default function RoleDetails() {
                                         <option value="Supplier">Supplier Only</option>
                                         <option value="Admin">Admin Only</option>
                                         <option value="Both">Both (Vendor & Supplier)</option>
-                                    </select>
+                                    </Select>
                                 </div>
 
                                 {/* Description */}

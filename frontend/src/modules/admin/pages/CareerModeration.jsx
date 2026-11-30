@@ -1,4 +1,5 @@
 import { matchesFilter } from '../utils/filters';
+import Select from '../../../shared/components/Select';
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
 import { appDialog } from '../../../shared/stores/appDialogStore';
 import React, { useState, useEffect, useMemo } from "react";
@@ -455,14 +456,14 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
               </button>
             </>
           ) : (
-            <select
+            <Select
               value={row.status || "Open"}
               onChange={(e) => handleUpdateJobStatus(id, e.target.value)}
               className="bg-white border border-slate-200 rounded p-1 text-[9px] font-black uppercase tracking-wider text-slate-600 cursor-pointer">
               <option value="Open">Open</option>
               <option value="Paused">Paused</option>
               <option value="Closed">Closed</option>
-            </select>
+            </Select>
           )}
         </div>
       ),
@@ -607,7 +608,7 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
             <Eye size={13} />
           </button>
           {creatorFilter === "Admin" && (
-            <select
+            <Select
               value={row.status || "Submitted"}
               onChange={(e) =>
                 handleUpdateApplicationStatus(id, e.target.value)
@@ -625,7 +626,7 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
               <option value="Pre-onboarding">Pre-onboarding</option>
               <option value="Rejected">Rejected</option>
               <option value="Candidate Withdrew">Candidate Withdrew</option>
-            </select>
+            </Select>
           )}
           <button
             onClick={() => handleDeleteApplication(id)}
@@ -823,7 +824,7 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
                   <label className="text-[10px] font-bold text-slate-400 ml-3 uppercase">
                     Role Template (Auto-Fill Description)
                   </label>
-                  <select
+                  <Select
                     onChange={(e) => {
                       const selectedTpl = templates.find(
                         (t) => t._id === e.target.value,
@@ -846,7 +847,7 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
                         {tpl.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
@@ -908,7 +909,7 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
                     <label className="text-[10px] font-bold text-slate-400 ml-3 uppercase">
                       Job Type
                     </label>
-                    <select
+                    <Select
                       value={form.type}
                       onChange={(e) =>
                         setForm({ ...form, type: e.target.value })
@@ -919,14 +920,14 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
                       <option>Contract</option>
                       <option>Internship</option>
                       <option>Freelance</option>
-                    </select>
+                    </Select>
                   </div>
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-slate-400 ml-3 uppercase">
                     Salary Range (Monthly)
                   </label>
-                  <select
+                  <Select
                     required
                     value={form.salary}
                     onChange={(e) =>
@@ -941,7 +942,7 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
                     <option value="30000-40000">₹30,000 - ₹40,000</option>
                     <option value="50000+">₹50,000+</option>
                     <option value="As per Industry">As per Industry</option>
-                  </select>
+                  </Select>
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-slate-400 ml-3 uppercase">
@@ -1050,7 +1051,7 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
                   <label className="text-[10px] font-bold text-slate-400 ml-3 uppercase">
                     Role Template (Auto-Fill Description)
                   </label>
-                  <select
+                  <Select
                     onChange={(e) => {
                       const selectedTpl = templates.find(
                         (t) => t._id === e.target.value,
@@ -1073,7 +1074,7 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
                         {tpl.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
@@ -1134,7 +1135,7 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
                     <label className="text-[10px] font-bold text-slate-400 ml-3 uppercase">
                       Job Type
                     </label>
-                    <select
+                    <Select
                       value={form.type}
                       onChange={(e) =>
                         setForm({ ...form, type: e.target.value })
@@ -1145,14 +1146,14 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
                       <option>Contract</option>
                       <option>Internship</option>
                       <option>Freelance</option>
-                    </select>
+                    </Select>
                   </div>
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-slate-400 ml-3 uppercase">
                     Salary Range (Monthly)
                   </label>
-                  <select
+                  <Select
                     required
                     value={form.salary}
                     onChange={(e) =>
@@ -1167,7 +1168,7 @@ const CareerModeration = ({ creatorFilter = "Admin" }) => {
                     <option value="30000-40000">₹30,000 - ₹40,000</option>
                     <option value="50000+">₹50,000+</option>
                     <option value="As per Industry">As per Industry</option>
-                  </select>
+                  </Select>
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-slate-400 ml-3 uppercase">

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import Select from '../../../shared/components/Select';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -198,7 +199,7 @@ const AdminVendorRequestDetailPage = () => {
             {currentStage === 'INITIAL_REVIEW' && (
                 <div className="flex flex-col px-4">
                     <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Assign Tier</span>
-                    <select 
+                    <Select 
                         value={tier}
                         onChange={(e) => setTier(e.target.value)}
                         className="bg-transparent font-black text-sm text-slate-900 outline-none uppercase"
@@ -206,7 +207,7 @@ const AdminVendorRequestDetailPage = () => {
                         <option value="Economy">Economy</option>
                         <option value="Standard">Standard</option>
                         <option value="Gold">Gold</option>
-                    </select>
+                    </Select>
                 </div>
             )}
             

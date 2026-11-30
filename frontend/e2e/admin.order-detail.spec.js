@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pick } from './pick.js';
 import { readFile } from 'node:fs/promises';
 import { scopedAnalytics } from '../src/test/fixtures/adminAnalytics.js';
 
@@ -255,7 +256,7 @@ test('operational dashboard retains selected filters during automatic refresh an
     });
     await page.goto('/admin/dashboard');
     await expect(page.getByRole('heading', { name: 'Active orders', exact: true })).toBeVisible();
-    await page.getByLabel('Channel', { exact: true }).selectOption('B2C');
+    await pick(page.getByLabel('Channel', { exact: true }), 'B2C');
     await expect(page.getByRole('heading', { name: 'Active orders', exact: true })).toBeVisible();
     const poll = page.waitForRequest(request => request.url().includes('/admin/dashboard-analytics?') && new URL(request.url()).searchParams.get('channel') === 'B2C');
     await page.evaluate(() => [...window.__dashboardTimers.values()].forEach(callback => callback()));
@@ -326,11 +327,11 @@ test('dashboard supplier analytics show real supplier summaries and explain cust
     await expect(panel.locator('svg.recharts-surface')).toBeVisible();
     await expect(panel.getByRole('link', { name: 'View suppliers →' })).toHaveAttribute('href', '/admin/users?role=Supplier');
     await panel.screenshot({ path: test.info().outputPath('supplier-overview.png') });
-    await page.getByLabel('Channel', { exact: true }).selectOption('B2C');
+    await pick(page.getByLabel('Channel', { exact: true }), 'B2C');
     await expect(panel.getByText(/Supplier analytics are hidden/)).toBeVisible();
     await expect(panel.getByText('Actual Wholesale Supplier', { exact: true })).toHaveCount(0);
     await panel.getByRole('button', { name: 'Show supplier analytics', exact: true }).click();
-    await expect(page.getByLabel('Channel', { exact: true })).toHaveValue('All');
+    await expect(page.getByLabel('Channel', { exact: true })).toHaveAttribute('data-value', 'All');
     await expect(panel.getByText('Actual Wholesale Supplier', { exact: true })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(async () => { const box = await page.locator('aside').boundingBox(); return Math.round(box.x + box.width); }).toBeLessThanOrEqual(0);

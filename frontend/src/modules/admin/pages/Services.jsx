@@ -1,4 +1,5 @@
 import { appDialog } from '../../../shared/stores/appDialogStore';
+import Select from '../../../shared/components/Select';
 import React, { useMemo, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, PlusCircle, Settings, IndianRupee, Layers, CheckCircle2, XCircle, RotateCw, Filter, Download, ArrowRight, Trash2, Info, TrendingUp, Award, ShieldCheck } from 'lucide-react';
@@ -330,7 +331,7 @@ export default function Services() {
                   </div>
                   <div className="space-y-2">
                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Category</label>
-                    <select 
+                    <Select 
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-sm text-[11px] font-bold text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none cursor-pointer"
@@ -339,7 +340,7 @@ export default function Services() {
                       <option value="Dry Cleaning">Dry Cleaning</option>
                       <option value="Ironing">Ironing</option>
                       <option value="Premium">Premium</option>
-                    </select>
+                    </Select>
                   </div>
                 </div>
 
@@ -383,7 +384,7 @@ export default function Services() {
                   </div>
                   <div className="space-y-2">
                     <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Status</label>
-                    <select 
+                    <Select 
                       value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-sm text-[11px] font-bold text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none cursor-pointer"
@@ -391,7 +392,7 @@ export default function Services() {
                       <option value="Active">Active</option>
                       <option value="Inactive">Inactive</option>
                       <option value="Suspended">Suspended</option>
-                    </select>
+                    </Select>
                   </div>
                 </div>
 

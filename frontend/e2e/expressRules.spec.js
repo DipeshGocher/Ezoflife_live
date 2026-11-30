@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pick } from './pick.js';
 import jwt from 'jsonwebtoken';
 
 /**
@@ -254,8 +255,8 @@ test.describe('17. express delivery rules (admin screen)', () => {
         await expect(page.getByTestId('rule-service-type')).toHaveValue('Iron');
 
         // an admin typing nonsense is stopped with a message and nothing is saved
-        await page.getByTestId('rule-days-before').selectOption('2');
-        await page.getByTestId('rule-days-after').selectOption('1');
+        await pick(page.getByTestId('rule-days-before'), '2');
+        await pick(page.getByTestId('rule-days-after'), '1');
         await page.getByRole('button', { name: /Save & Deploy/ }).click();
         await expect(page.getByText(/cannot get an earlier drop-off/i).first()).toBeVisible();
         const after = await (await request.get(`${API_URL}/admin/config`, { headers: adminHeaders() })).json();
