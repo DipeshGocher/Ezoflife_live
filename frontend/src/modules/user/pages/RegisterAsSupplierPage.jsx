@@ -739,7 +739,7 @@ const RegisterAsSupplierPage = () => {
 
                         <FieldHighlight name="entityType" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                             <div className="space-y-2 relative">
-                                <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"How your business is registered. Distributors / Wholesalers must also upload a Manufacturer Authorization Letter."}>Entity Type</FieldLabel>
+                                <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"How your business is registered. Distributors / Wholesalers must also upload a Manufacturer Authorization Letter."}>Business Type</FieldLabel>
                                 <button 
                                     type="button"
                                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
@@ -782,7 +782,7 @@ const RegisterAsSupplierPage = () => {
 
                 <FieldHighlight name="supplyCategories" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                     <div className="space-y-4">
-                        <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2" required hint={"Pick every product category you supply. Choose at least one."}>Supply Categories (Select Multiple)</FieldLabel>
+                        <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2" required hint={"Pick every product category you supply. Choose at least one."}>Products You Supply (Select Multiple)</FieldLabel>
                         <div className="flex flex-wrap gap-2">
                             {categories.map((cat) => (
                                 <button
@@ -819,7 +819,7 @@ const RegisterAsSupplierPage = () => {
                 <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-6">
                     <FieldHighlight name="gstNumber" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                     <div className="space-y-2">
-                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"15-digit GSTIN (for example 27AAAAA0000A1Z5). Tap Verify to confirm it."}>GST Registration Number</FieldLabel>
+                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"15-digit GSTIN (for example 27AAAAA0000A1Z5). Tap Verify to confirm it."}>GST Number (GSTIN)</FieldLabel>
                         <div className="flex gap-2">
                             <input 
                                 type="text"
@@ -859,7 +859,7 @@ const RegisterAsSupplierPage = () => {
                     <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-4">
                         <FieldHighlight name="panNumber" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                         <div className="space-y-2">
-                            <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"10-character PAN of the business (format ABCDE1234F) plus a copy of the card."}>Business PAN</FieldLabel>
+                            <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"10-character PAN of the business (format ABCDE1234F) plus a copy of the card."}>Business PAN Number</FieldLabel>
                             <input 
                                 type="text"
                                 value={formData.panNumber}
@@ -920,7 +920,7 @@ const RegisterAsSupplierPage = () => {
                         <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-4 ring-2 ring-primary/5">
                             <FieldHighlight name="manufacturerAuthDoc" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                             <div className="space-y-2">
-                                <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-primary ml-1" required hint={"A letter from the manufacturer authorizing you to sell their products. Required for Distributors / Wholesalers."}>Manufacturer Authorization</FieldLabel>
+                                <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-primary ml-1" required hint={"A letter from the manufacturer authorizing you to sell their products. Required for Distributors / Wholesalers."}>Manufacturer Authorization Letter</FieldLabel>
                                 <p className="text-[10px] font-bold text-slate-500 mb-2 italic">Mandatory for Wholesalers</p>
                             </div>
                             <div className="relative group">
@@ -979,7 +979,7 @@ const RegisterAsSupplierPage = () => {
 
                         {/* Zone Dropdown */}
                         <div className="space-y-1.5">
-                            <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The service zone inside that city that you can serve."}>Zone</FieldLabel>
+                            <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The service zone inside that city that you can serve."}>Delivery Zone</FieldLabel>
                             <div className="relative">
                                 <select 
                                     required
@@ -999,7 +999,7 @@ const RegisterAsSupplierPage = () => {
 
                         {/* Area (Pincode) Dropdown */}
                         <div className="space-y-1.5">
-                            <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The area (pincode) you deliver to, so vendors nearby can find you."}>Area (Pincode)</FieldLabel>
+                            <FieldLabel className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1" required hint={"The area (pincode) you deliver to, so vendors nearby can find you."}>Delivery Area (Pincode)</FieldLabel>
                             <div className="relative">
                                 <select 
                                     required
@@ -1023,7 +1023,7 @@ const RegisterAsSupplierPage = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <FieldHighlight name="vehicles" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                     <div className="space-y-4">
-                        <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2" required hint={"The vehicles you use for delivery. Choose at least one."}>Vehicle Infrastructure</FieldLabel>
+                        <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2" required hint={"The vehicles you use for delivery. Choose at least one."}>Delivery Vehicles</FieldLabel>
                         <div className="bg-white rounded-[2rem] p-6 border border-slate-100 shadow-sm space-y-2">
                             {vehicleOptions.map(option => (
                                 <button
@@ -1225,7 +1225,7 @@ const RegisterAsSupplierPage = () => {
 
                 {/* Warehouse Media Uploads */}
                 <div className="space-y-4">
-                    <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2" required hint={"At least 2 photos of your stock and 1 photo of the dispatch area, so we can verify your warehouse."}>Warehouse Media</FieldLabel>
+                    <FieldLabel className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2" required hint={"At least 2 photos of your stock and 1 photo of the dispatch area, so we can verify your warehouse."}>Warehouse Photos</FieldLabel>
                     <div className="grid grid-cols-3 gap-4">
                         {[0, 1].map((idx) => (
                             <div key={`stock-${idx}`} className="relative aspect-square">

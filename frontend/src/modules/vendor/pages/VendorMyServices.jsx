@@ -694,7 +694,7 @@ const VendorMyServices = () => {
                                                 <th className="p-4 text-[10px] font-black uppercase tracking-wider text-slate-400">Service Name</th>
                                                 <th className="p-4 text-[10px] font-black uppercase tracking-wider text-slate-400">Category</th>
                                                 <th className="p-4 text-[10px] font-black uppercase tracking-wider text-slate-400">Sub Category</th>
-                                                <th className="p-4 text-[10px] font-black uppercase tracking-wider text-slate-400 w-28">Base Price (₹)</th>
+                                                <th className="p-4 text-[10px] font-black uppercase tracking-wider text-slate-400 text-right">Base Price (₹)</th>
                                                 <th className="p-4 text-[10px] font-black uppercase tracking-wider text-slate-400 text-right">Essential Normal</th>
                                                 <th className="p-4 text-[10px] font-black uppercase tracking-wider text-slate-400 text-right">Essential Express</th>
                                                 <th className="p-4 text-[10px] font-black uppercase tracking-wider text-slate-400 text-right">Heritage Normal</th>
@@ -780,15 +780,11 @@ const VendorMyServices = () => {
                                                         <td className="p-4 text-xs font-bold text-slate-500 uppercase tracking-wide">
                                                             {service.subCategory}
                                                         </td>
-                                                        <td className="p-4">
-                                                            <div className="text-xs font-black text-slate-900 bg-slate-50 px-3 py-2 rounded-xl inline-block border border-slate-100">
-                                                                ₹{service.basePrice || 0}
-                                                            </div>
-                                                        </td>
-                                                        <td className="p-4 text-xs font-bold text-slate-700 text-right">₹{baseNormal}</td>
-                                                        <td className="p-4 text-xs font-bold text-slate-700 text-right">₹{baseExpress}</td>
-                                                        <td className="p-4 text-xs font-bold text-slate-700 text-right">₹{heritageNormal}</td>
-                                                        <td className="p-4 text-xs font-bold text-slate-700 text-right">₹{heritageExpress}</td>
+                                                        <td className="p-4 text-xs font-black text-slate-900 text-right tabular-nums">₹{service.basePrice || 0}</td>
+                                                        <td className="p-4 text-xs font-bold text-slate-700 text-right tabular-nums">₹{baseNormal}</td>
+                                                        <td className="p-4 text-xs font-bold text-slate-700 text-right tabular-nums">₹{baseExpress}</td>
+                                                        <td className="p-4 text-xs font-bold text-slate-700 text-right tabular-nums">₹{heritageNormal}</td>
+                                                        <td className="p-4 text-xs font-bold text-slate-700 text-right tabular-nums">₹{heritageExpress}</td>
                                                     </tr>
                                                 );
                                             })}
