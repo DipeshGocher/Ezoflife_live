@@ -165,7 +165,7 @@ const RegisterAsSupplierPage = () => {
     dispatchPhoto: '',
     ownerAadhaar: '',
 
-    // Step 4: Financials
+    // Step 4: Catalog & agreement (bank details are no longer collected)
     bankName: '',
     accountNumber: '',
     ifscCode: '',
@@ -684,13 +684,13 @@ const RegisterAsSupplierPage = () => {
                 {step === 1 && "Identity & Category"}
                 {step === 2 && "Legal & Compliance"}
                 {step === 3 && "Warehouse & Logistics"}
-                {step === 4 && "Financials & Agreement"}
+                {step === 4 && "Catalog & Agreement"}
             </h2>
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-relaxed">
                 {step === 1 && "Define your business type and product range"}
                 {step === 2 && "Ensure your business is a legitimate entity"}
                 {step === 3 && "Tell us about your physical presence"}
-                {step === 4 && "Finalize payment setup and legal binding"}
+                {step === 4 && "Upload your catalog and accept the supplier terms"}
             </p>
         </div>
 
@@ -1267,7 +1267,7 @@ const RegisterAsSupplierPage = () => {
                     onClick={handleNext}
                     className="w-full bg-slate-900 text-white py-3.5 rounded-[2rem] font-black text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-slate-900/10 active:scale-95 transition-all flex items-center justify-center gap-3 mt-10"
                 >
-                    Next: Financials & Agreement <span className="material-symbols-outlined text-lg">arrow_forward</span>
+                    Next: Catalog & Agreement <span className="material-symbols-outlined text-lg">arrow_forward</span>
                 </button>
                 </StickyCta>
             </motion.div>
@@ -1275,107 +1275,8 @@ const RegisterAsSupplierPage = () => {
 
         {step === 4 && (
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-8">
-                {/* Bank Details */}
-                <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-6">
-                    <div className="flex items-center gap-3 mb-2">
-                        <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center text-primary">
-                            <span className="material-symbols-outlined text-sm">account_balance</span>
-                        </div>
-                        <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-900">Bank Settlement Details</h4>
-                    </div>
-                    
-                    <div className="space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <FieldHighlight name="bankName" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
-                                <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"The name on the bank account where your payments will be settled."}>Account Holder Name</FieldLabel>
-                                <input 
-                                    type="text"
-                                    value={formData.bankName}
-                                    onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
-                                    placeholder="Name as per Bank Record"
-                                    className="w-full bg-slate-50 border-none rounded-2xl px-5 py-4 text-sm font-bold outline-none"
-                                />
-                                </FieldHighlight>
-                            </div>
-                            <div className="space-y-2">
-                                <FieldHighlight name="ifscCode" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
-                                <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"11-character code of your bank branch (for example SBIN0001234). It is printed on your cheque book."}>IFSC Code</FieldLabel>
-                                <input 
-                                    type="text"
-                                    value={formData.ifscCode}
-                                    onChange={(e) => setFormData({ ...formData, ifscCode: e.target.value.toUpperCase() })}
-                                    placeholder="SBIN0001234"
-                                    className="w-full bg-slate-50 border-none rounded-2xl px-5 py-4 text-sm font-bold outline-none"
-                                />
-                                </FieldHighlight>
-                            </div>
-                        </div>
-
-                        <div className="space-y-2">
-                            <FieldHighlight name="accountNumber" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
-                            <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"Your bank account number. Payments for your supplies are settled here."}>Account Number</FieldLabel>
-                            <div className="flex flex-col sm:flex-row gap-3">
-                                <input 
-                                    type={isBankVerified ? "text" : "password"}
-                                    value={formData.accountNumber}
-                                    onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
-                                    disabled={isBankVerified}
-                                    placeholder="Enter Bank Account Number"
-                                    className="flex-1 bg-slate-50 border-none rounded-2xl px-5 py-4 text-sm font-bold outline-none disabled:bg-emerald-50 disabled:text-emerald-700"
-                                />
-                                {!isBankVerified ? (
-                                    <button 
-                                        type="button"
-                                        onClick={handleBankVerifyInitiate}
-                                        disabled={isBankVerifying}
-                                        className="sm:px-6 py-4 sm:py-0 bg-slate-900 text-white rounded-2xl font-black text-[9px] uppercase tracking-widest shadow-lg shadow-slate-900/10 active:scale-95 disabled:opacity-50"
-                                    >
-                                        {isBankVerifying ? 'Sending...' : 'Verify Account'}
-                                    </button>
-                                ) : (
-                                    <div className="sm:px-6 py-4 sm:py-0 bg-emerald-500 text-white rounded-2xl flex items-center justify-center gap-2">
-                                        <span className="material-symbols-outlined text-sm font-black">check_circle</span>
-                                        <span className="text-[9px] font-black uppercase tracking-widest">Verified</span>
-                                    </div>
-                                )}
-                            </div>
-                            
-                            {showAmountInput && !isBankVerified && (
-                                <div className="mt-4 p-4 bg-primary/5 rounded-2xl border border-primary/10 flex items-center gap-3">
-                                    <span className="material-symbols-outlined text-primary animate-spin text-base">progress_activity</span>
-                                    <p className="text-[10px] font-black uppercase tracking-wider text-primary">
-                                        Verifying with your bank — sending ₹1 to this account…
-                                    </p>
-                                </div>
-                            )}
-                            
-                            <p className="text-[8px] font-bold text-slate-400 italic mt-1 ml-1">
-                                {isBankVerified 
-                                    ? `* This bank account is verified and ready for settlements.${demoNote ? ` ${demoNote}` : ''}`
-                                    : "* We verify the account by sending ₹1 to it (RazorpayX). You can also submit without it; our team will verify during review."
-                                }
-                            </p>
-                            </FieldHighlight>
-                        </div>
-                    </div>
-                </div>
-
                 {/* Final Documents */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-4">
-                        <FieldHighlight name="cancelledChequeDoc" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
-                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"A photo or PDF of a cheque with CANCELLED written across it, to confirm the account is yours."}>Cancelled Cheque</FieldLabel>
-                        <div className="relative group aspect-video">
-                            <input type="file" onChange={(e) => handleFileUpload(e, 'cancelledChequeDoc')} className="absolute inset-0 opacity-0 cursor-pointer z-10" />
-                            <div className={`w-full h-full border-2 border-dashed rounded-3xl flex flex-col items-center justify-center transition-all ${formData.cancelledChequeDoc ? 'border-emerald-500 bg-emerald-50' : 'border-slate-100 hover:border-primary/40'}`}>
-                                <span className="material-symbols-outlined text-3xl text-slate-300 mb-2">{formData.cancelledChequeDoc ? 'payments' : 'upload_file'}</span>
-                                <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">Upload Image/PDF</p>
-                            </div>
-                        </div>
-                        </FieldHighlight>
-                    </div>
-
+                <div className="grid grid-cols-1 gap-6">
                     <div className="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-sm space-y-4">
                         <FieldHighlight name="priceListDoc" isRevisionRequired={isRevisionRequired} applicationStatus={applicationStatus}>
                         <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"A PDF of the products you supply with their prices."}>Product Catalog / Price List</FieldLabel>
@@ -1409,8 +1310,8 @@ const RegisterAsSupplierPage = () => {
                 <StickyCta>
                 <button 
                     onClick={async () => {
-                        if (!formData.bankName || !formData.accountNumber || !formData.ifscCode || !formData.cancelledChequeDoc || !formData.priceListDoc || !formData.termsAccepted) {
-                            toast.error('Please complete all financial details and accept terms');
+                        if (!formData.priceListDoc || !formData.termsAccepted) {
+                            toast.error('Please upload your product catalog and accept the terms');
                             return;
                         }
                         

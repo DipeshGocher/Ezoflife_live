@@ -23,10 +23,6 @@ const REVISION_FLAGS = [
   { id: 'warehousePhotos', label: 'Warehouse Photos' },
   { id: 'dispatchPhoto', label: 'Dispatch Photo' },
   { id: 'ownerAadhaar', label: 'Owner Aadhaar' },
-  { id: 'bankName', label: 'Account Holder Name' },
-  { id: 'accountNumber', label: 'Account Number' },
-  { id: 'ifscCode', label: 'IFSC Code' },
-  { id: 'cancelledChequeDoc', label: 'Cancelled Cheque' },
   { id: 'priceListDoc', label: 'Product Catalog / Price List' }
 ];
 
@@ -321,41 +317,18 @@ const AdminSupplierRequestDetailPage = () => {
             )}
         </div>
 
-        {/* Right: Documents & Financials */}
+        {/* Right: Documents */}
         <div className="space-y-10">
             <div className="bg-slate-950 rounded-[3rem] p-10 text-white shadow-2xl">
                 <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-white/30 mb-8 flex items-center gap-3">
-                    <span className="material-symbols-outlined text-sm">account_balance</span>
-                    Financials & Compliance
+                    <span className="material-symbols-outlined text-sm">description</span>
+                    Documents
                 </h3>
                 <div className="space-y-6">
-                    <div className="p-5 bg-white/5 rounded-2xl border border-white/10 space-y-3">
-                        <div>
-                            <p className="text-[9px] font-black text-white/40 uppercase mb-2">Settlement Account</p>
-                            <p className="font-black text-sm text-white select-all">{request.accountNumber || '—'}</p>
-                            <p className="text-[10px] font-black text-slate-300 uppercase mt-2">
-                                Bank Name: <span className="text-white font-bold">{request.bankName || '—'}</span>
-                            </p>
-                            <p className="text-[10px] font-black text-slate-300 uppercase mt-1">
-                                IFSC Code: <span className="text-white font-bold">{request.ifscCode || '—'}</span>
-                            </p>
-                        </div>
-                        <div className="pt-2 border-t border-white/10 flex justify-between items-center">
-                            <span className="text-[8px] font-black text-white/40 uppercase tracking-widest">Verification Status</span>
-                            <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase ${
-                                request.isBankVerified 
-                                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
-                                    : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                            }`}>
-                                {request.isBankVerified ? 'Verified' : 'Pending'}
-                            </span>
-                        </div>
-                    </div>
                     <div className="space-y-3">
                         {[
                             { label: 'GST Form', url: request.gstDoc },
                             { label: 'PAN Copy', url: request.panDoc },
-                            { label: 'Cancelled Cheque', url: request.cancelledChequeDoc },
                             { label: 'Price List (PDF)', url: request.priceListDoc },
                             { label: 'Auth Letter', url: request.manufacturerAuthDoc },
                         ].map((doc, i) => doc.url && (

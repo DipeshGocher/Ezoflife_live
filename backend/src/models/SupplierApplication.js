@@ -40,11 +40,11 @@ const supplierApplicationSchema = new mongoose.Schema({
     dispatchPhoto: { type: String },
     ownerAadhaar: { type: String },
 
-    // Step 4: Financials
-    bankName: { type: String, required: true },
-    accountNumber: { type: String, required: true },
-    ifscCode: { type: String, required: true },
-    cancelledChequeDoc: { type: String, required: true },
+    // Step 4: bank details and cancelled cheque are no longer collected (kept optional so old applications still load)
+    bankName: { type: String, default: "" },
+    accountNumber: { type: String, default: "" },
+    ifscCode: { type: String, default: "" },
+    cancelledChequeDoc: { type: String, default: "" },
     priceListDoc: { type: String, required: true },
     
     // Verification Status
