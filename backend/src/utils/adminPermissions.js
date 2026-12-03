@@ -9,7 +9,7 @@ export const adminPermissionForRequest = req => {
         [/^\/api\/admin\/(sub-admins|invite-sub-admin|users-clear-all|services-clear-all|orders-clear-all|force-clear-orders|diagnostic)/, 'Settings'],
         [/^\/api\/admin\/(dashboard-analytics|stats)/, 'Dashboard'],
         [/^\/api\/admin\/(approve-vendor|reject-vendor|pending-approvals|vendor-request|supplier-requests)/, 'Registration Approval'],
-        [/^\/api\/admin\/vendors\/[^/]+\/services/, 'Vendor Service Request'],
+        [/^\/api\/admin\/(vendors\/[^/]+\/services|vendor-service-requests)/, 'Vendor Service Request'],
         [/^\/api\/admin\/(customer-payments|vendor-payments|vendor-payouts|record-vendor-payout)/, 'Dashboard'],
         [/^\/api\/admin\/orders/, 'Orders'],
         [/^\/api\/admin\/(users|vendors|customers|suppliers|register-customer)/, 'User Management'],

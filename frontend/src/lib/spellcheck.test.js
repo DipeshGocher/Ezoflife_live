@@ -51,6 +51,57 @@ describe('applySpellCheck: ordinary words are not mistaken for codes', () => {
   });
 });
 
+describe('applySpellCheck: names and sentences that mention "account", "card", "link"...', () => {
+  it('keeps spell-check ON when the field is clearly a name or a sentence', () => {
+    const d = html(`
+      <input id="n1" type="text" placeholder="Account holder name">
+      <input id="n2" type="text" name="cardHolderName">
+      <input id="n3" type="text" placeholder="Link description">
+      <input id="n4" type="text" aria-label="Contact person name" placeholder="Mobile contact name">
+      <input id="n5" type="text" placeholder="Email subject">
+      <input id="n6" type="text" placeholder="Bank account holder">`);
+    applySpellCheck(d);
+    for (const id of ['n1', 'n2', 'n3', 'n4', 'n5', 'n6']) expect(sc(d.querySelector('#' + id)), id).toBe('true');
+  });
+
+  it('still switches OFF a bare "account", "card", "link", "phone" or "email" field', () => {
+    const d = html(`
+      <input id="c1" type="text" placeholder="Account">
+      <input id="c2" type="text" placeholder="Card">
+      <input id="c3" type="text" placeholder="Payment link">
+      <input id="c4" type="text" placeholder="Phone">
+      <input id="c5" type="text" placeholder="Email address">
+      <input id="c6" type="text" placeholder="Account number">
+      <input id="c7" type="text" placeholder="Card number">`);
+    applySpellCheck(d);
+    for (const id of ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7']) expect(sc(d.querySelector('#' + id)), id).toBe('false');
+  });
+});
+
+describe('applySpellCheck: a field that changes after it was drawn', () => {
+  it('is decided again when its placeholder / type changes (the observer watches attributes)', async () => {
+    document.body.innerHTML = '<input id="x" type="text" placeholder="Pincode">';
+    stop = startSpellCheck(document);
+    const el = document.getElementById('x');
+    expect(sc(el)).toBe('false');
+    el.setAttribute('placeholder', 'Landmark');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sc(el)).toBe('true');
+    el.setAttribute('type', 'tel');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sc(el)).toBe('false');
+  });
+
+  it('does not loop or override a spellcheck value the page wrote itself', async () => {
+    document.body.innerHTML = '<input id="y" type="text" spellcheck="false" placeholder="Name">';
+    stop = startSpellCheck(document);
+    const el = document.getElementById('y');
+    el.setAttribute('placeholder', 'Full name');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sc(el)).toBe('false');
+  });
+});
+
 describe('applySpellCheck: codes and identifiers do not', () => {
   it('turns it off by input type', () => {
     const d = html('<input id="t" type="tel"><input id="e" type="email"><input id="n" type="number"><input id="p" type="password"><input id="u" type="url">');

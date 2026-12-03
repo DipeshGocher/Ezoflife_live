@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { authApi, serviceApi, promotionApi, vendorServiceApi, BASE_URL } from '../../../lib/api';
+import socket from '../../../lib/socket';
 import VendorHeader from '../components/VendorHeader';
 import { AvailableServicesPanel, ServiceRequestsPanel } from '../components/ServiceCatalogTabs';
 
@@ -57,10 +58,11 @@ const VendorMyServices = () => {
 
     const vendorId = getVendorId();
 
-    const fetchConfig = async () => {
+    // `silent` re-reads in the background (after an admin decision) without flashing the loading state.
+    const fetchConfig = async ({ silent = false } = {}) => {
         if (!vendorId) return;
         try {
-            setLoading(true);
+            if (!silent) setLoading(true);
             const masterRes = await serviceApi.getAll({ vendorId });
             const profileRes = await authApi.getProfile(vendorId);
             const registrationServices = profileRes.shopDetails?.services || [];
@@ -243,6 +245,36 @@ const VendorMyServices = () => {
             fetchConfig();
             loadCatalogTabs();
         }
+    }, [vendorId]);
+
+    // Keep the page current without a hard refresh. When the admin approves or denies a request the server
+    // pushes a `new_notification` to this vendor; re-read the lists then. Coming back to the tab (or window)
+    // re-reads too, which covers a decision made while the socket was disconnected.
+    useEffect(() => {
+        if (!vendorId) return undefined;
+        let timer = null;
+        const refresh = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => { fetchConfig({ silent: true }); loadCatalogTabs(); }, 300);
+        };
+        const onNotification = (data) => {
+            const type = data?.notification?.type;
+            const mine = !data?.recipient || String(data.recipient) === String(vendorId);
+            if (mine && (type === 'service_update' || type === 'service_available')) refresh();
+        };
+        const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+        socket.on('new_notification', onNotification);
+        // Also after a reconnect: an event sent while the socket was down is never replayed.
+        socket.io?.on?.('reconnect', refresh);
+        document.addEventListener('visibilitychange', onVisible);
+        window.addEventListener('focus', refresh);
+        return () => {
+            clearTimeout(timer);
+            socket.off('new_notification', onNotification);
+            socket.io?.off?.('reconnect', refresh);
+            document.removeEventListener('visibilitychange', onVisible);
+            window.removeEventListener('focus', refresh);
+        };
     }, [vendorId]);
 
     const toggleServiceDirectly = async (serviceId) => {

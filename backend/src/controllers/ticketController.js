@@ -1,5 +1,5 @@
 import { hasAdminPermission } from '../utils/adminPermissions.js';
-import Ticket from '../models/Ticket.js';
+import Ticket, { normalizeTicketCategory } from '../models/Ticket.js';
 import Order from '../models/Order.js';
 import User from '../models/User.js';
 import { httpStatusForError } from '../utils/errorResponse.js';
@@ -77,7 +77,7 @@ export const createTicket = async (req, res) => {
         if (!await User.exists({ _id: customer })) throw supportError('Customer not found', 404);
         if (orderId) await requireOrderAccess(req, orderId);
         await requireSupportAccess(req, { customer, order: orderId || null });
-        const newTicket = await Ticket.create({ customer, userType, vendor: userType === 'Vendor' ? actor.id : null, supplier: userType === 'Supplier' ? actor.id : null, subject: subject || `${userType} Support Ticket`, category: category || 'Others', description, order: orderId || null,
+        const newTicket = await Ticket.create({ customer, userType, vendor: userType === 'Vendor' ? actor.id : null, supplier: userType === 'Supplier' ? actor.id : null, subject: subject || `${userType} Support Ticket`, category: normalizeTicketCategory(category), description, order: orderId || null,
             messages: [{ sender: actor.id, senderRole: actor.role, message: description, attachments: attachments || [] }],
             awaiting: awaitingAfter(actor.role, 'Open') });
         await emit('admins_pool', 'new_ticket', { ticketId: newTicket._id, subject: newTicket.subject });
@@ -196,7 +196,8 @@ export const updateTicket = async (req, res) => {
         const ticket = await findTicket(req.params.ticketId);
         await requireSupportAccess(req, ticket);
         if (['Resolved', 'Closed'].includes(ticket.status)) throw supportError('Resolved tickets cannot be edited', 400);
-        for (const field of ['subject', 'category', 'description']) if (req.body[field]) ticket[field] = req.body[field];
+        for (const field of ['subject', 'description']) if (req.body[field]) ticket[field] = req.body[field];
+        if (req.body.category) ticket.category = normalizeTicketCategory(req.body.category);
         await ticket.save();
         res.status(200).json(ticketResponse(req, ticket));
     } catch (error) { fail(res, error); }

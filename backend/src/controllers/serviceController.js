@@ -164,6 +164,18 @@ export const updateService = async (req, res) => {
         const decision = req.body.approvalStatus;
         if (req.user?.role === 'Admin' && service.vendorId && !service.isMaster
             && ['Approved', 'Rejected'].includes(decision) && service.approvalStatus !== decision) {
+            // On approval the admin may correct where the service will sit in the shared catalogue. A blank
+            // value keeps what the vendor wrote; a rejection never changes it.
+            if (decision === 'Approved') {
+                const tidy = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+                const category = tidy(req.body.category);
+                const subCategory = tidy(req.body.subCategory);
+                if (category.length > 100 || subCategory.length > 100) {
+                    return res.status(400).json({ message: 'Category and sub-category must be 100 characters or fewer.' });
+                }
+                if (category) service.category = category;
+                if (subCategory) service.subCategory = subCategory;
+            }
             const outcome = await decideCustomService(service, { approved: decision === 'Approved', message: req.body.adminMessage });
             return res.status(200).json({
                 ...service.toObject(),

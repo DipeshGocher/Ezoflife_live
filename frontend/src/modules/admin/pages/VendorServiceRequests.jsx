@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
-import { serviceApi } from '../../../lib/api';
+import { serviceApi, adminApi, categoryApi } from '../../../lib/api';
+import socket from '../../../lib/socket';
 import PageHeader from '../components/common/PageHeader';
 import FilterField from "../components/common/FilterLabel";
 
@@ -33,20 +34,27 @@ export default function VendorServiceRequests() {
   const [modalData, setModalData] = useState({
     isOpen: false,
     requestId: null,
+    kind: 'custom', // 'custom' (a new service) | 'catalog' (a "Provide this service" request)
+    vendorId: null,
+    serviceId: null,
     type: null, // 'approved' | 'rejected'
     serviceName: '',
     basePrice: 0,
+    category: '',
+    subCategory: '',
     message: ''
   });
+  // The catalogue's existing categories, offered as suggestions when the admin corrects a new service's category.
+  const [categories, setCategories] = useState([]);
   const [showExportDropdown, setShowExportDropdown] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
-  const fetchRequests = async () => {
-    setLoading(true);
+  const fetchRequests = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
-      // Fetch custom services (isMaster=false) that are pending approval
-      const data = await serviceApi.getAll({ isMaster: false, approvalStatus: 'Pending' });
+      // Everything still waiting: new services the vendor proposed AND catalogue "Provide this service" requests
+      const data = await adminApi.getVendorServiceRequests();
       if (Array.isArray(data)) {
         setRequests(data);
       } else {
@@ -64,20 +72,60 @@ export default function VendorServiceRequests() {
     fetchRequests();
   }, []);
 
-  const handleAction = async (id, status, message) => {
+  useEffect(() => {
+    let alive = true;
+    categoryApi.getAll()
+      .then((list) => { if (alive && Array.isArray(list)) setCategories(list.filter((c) => c && c.isActive !== false)); })
+      .catch(() => { /* suggestions only; the admin can still type a category */ });
+    return () => { alive = false; };
+  }, []);
+
+  // A vendor just asked for something: show it without the admin having to reload the page.
+  useEffect(() => {
+    let timer = null;
+    const refresh = () => { clearTimeout(timer); timer = setTimeout(() => fetchRequests({ silent: true }), 300); };
+    const onNotification = (data) => { if (data?.notification?.type === 'service_update') refresh(); };
+    socket.on('new_notification', onNotification);
+    return () => { clearTimeout(timer); socket.off('new_notification', onNotification); };
+  }, []);
+
+  const closeModal = () => setModalData({ isOpen: false, requestId: null, kind: 'custom', vendorId: null, serviceId: null, type: null, serviceName: '', basePrice: 0, category: '', subCategory: '', message: '' });
+
+  const openModal = (req, type) => setModalData({
+    isOpen: true,
+    requestId: req._id || req.id,
+    kind: req.kind === 'catalog' ? 'catalog' : 'custom',
+    vendorId: req.vendorId?._id || req.vendorId || null,
+    serviceId: req.serviceId || req._id || req.id,
+    type,
+    serviceName: req.name,
+    basePrice: req.basePrice,
+    category: req.category || '',
+    subCategory: req.subCategory || '',
+    message: ''
+  });
+
+  const handleAction = async (status, message) => {
+    const { requestId: id, kind, vendorId, serviceId, category, subCategory } = modalData;
     setIsProcessing(id);
     try {
-      const approvalStatus = status === 'approved' ? 'Approved' : 'Rejected';
-      const activeStatus = 'Inactive'; // default inactive for approved/rejected custom services
-
-      await serviceApi.update(id, { 
-        approvalStatus, 
-        status: activeStatus,
-        adminMessage: message
-      });
+      if (kind === 'catalog') {
+        // "Provide this service": the decision is stored on the vendor's own service list.
+        await adminApi.updateServiceStatus(vendorId, serviceId, { status, message });
+      } else {
+        const approvalStatus = status === 'approved' ? 'Approved' : 'Rejected';
+        const activeStatus = 'Inactive'; // default inactive for approved/rejected custom services
+        await serviceApi.update(id, {
+          approvalStatus,
+          status: activeStatus,
+          adminMessage: message,
+          // On approval the admin's (possibly corrected) category decides where the service sits in the catalogue.
+          ...(status === 'approved' ? { category: category.trim(), subCategory: subCategory.trim() } : {})
+        });
+      }
 
       toast.success(`Service request ${status === 'approved' ? 'approved' : 'rejected'} successfully!`);
-      setModalData({ isOpen: false, requestId: null, type: null, serviceName: '', basePrice: 0, message: '' });
+      closeModal();
       fetchRequests();
     } catch (err) {
       console.error('Action Error:', err);
@@ -137,6 +185,19 @@ export default function VendorServiceRequests() {
   }, [filteredData, page]);
 
   const totalPages = Math.ceil(filteredData.length / itemsPerPage) || 1;
+
+  const categorySuggestions = useMemo(
+    () => [...new Set(categories.map((c) => c.mainCategory).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [categories]
+  );
+  const subCategorySuggestions = useMemo(() => {
+    const main = modalData.category.trim().toLowerCase();
+    if (!main) return [];
+    return [...new Set(categories.filter((c) => String(c.mainCategory || '').trim().toLowerCase() === main).map((c) => c.subCategory).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b));
+  }, [categories, modalData.category]);
+  const editsCategory = modalData.type === 'approved' && modalData.kind !== 'catalog';
+  const categoryMissing = editsCategory && (!modalData.category.trim() || !modalData.subCategory.trim());
 
   useEffect(() => {
     setPage(1); // Reset page on filter changes
@@ -395,9 +456,18 @@ export default function VendorServiceRequests() {
                       </td>
                       {/* Item Name */}
                       <td className="px-6 py-5">
-                        <span className="text-xs font-black text-slate-700 tracking-tight whitespace-nowrap">
-                          {req.name}
-                        </span>
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="text-xs font-black text-slate-700 tracking-tight whitespace-nowrap">
+                            {req.name}
+                          </span>
+                          <span
+                            data-testid="request-kind"
+                            data-kind={req.kind === 'catalog' ? 'catalog' : 'custom'}
+                            className={`px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-widest ${req.kind === 'catalog' ? 'bg-sky-50 text-sky-600' : 'bg-violet-50 text-violet-600'}`}
+                          >
+                            {req.kind === 'catalog' ? 'From catalogue' : 'New service'}
+                          </span>
+                        </div>
                       </td>
                       {/* Category */}
                       <td className="px-6 py-5">
@@ -429,28 +499,14 @@ export default function VendorServiceRequests() {
                             <>
                               <button
                                 disabled={isProcessing !== null}
-                                onClick={() => setModalData({
-                                  isOpen: true,
-                                  requestId: req._id || req.id,
-                                  type: 'rejected',
-                                  serviceName: req.name,
-                                  basePrice: req.basePrice,
-                                  message: ''
-                                })}
+                                onClick={() => openModal(req, 'rejected')}
                                 className="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-600 text-[10px] font-black uppercase tracking-widest border border-rose-100 hover:bg-rose-600 hover:text-white transition-all shadow-sm cursor-pointer disabled:opacity-50"
                               >
                                 Reject
                               </button>
                               <button
                                 disabled={isProcessing !== null}
-                                onClick={() => setModalData({
-                                  isOpen: true,
-                                  requestId: req._id || req.id,
-                                  type: 'approved',
-                                  serviceName: req.name,
-                                  basePrice: req.basePrice,
-                                  message: ''
-                                })}
+                                onClick={() => openModal(req, 'approved')}
                                 className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-600 transition-all shadow-lg active:scale-95 cursor-pointer disabled:opacity-50"
                               >
                                 Approve
@@ -500,7 +556,7 @@ export default function VendorServiceRequests() {
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 
               exit={{ opacity: 0 }}
-              onClick={() => setModalData(prev => ({ ...prev, isOpen: false }))}
+              onClick={closeModal}
               className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
             />
             <motion.div 
@@ -519,7 +575,8 @@ export default function VendorServiceRequests() {
                   </h3>
                 </div>
                 <button 
-                  onClick={() => setModalData(prev => ({ ...prev, isOpen: false }))} 
+                  onClick={closeModal} 
+                  aria-label="Close"
                   className="p-1.5 hover:bg-slate-50 rounded-full text-slate-400"
                 >
                   <X size={18} />
@@ -529,9 +586,14 @@ export default function VendorServiceRequests() {
               {/* Service Context Info */}
               <div className="p-4 bg-slate-50 border border-slate-100 rounded-xl space-y-1">
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Service Details</p>
-                {modalData.type === 'approved' && (
+                {modalData.type === 'approved' && modalData.kind !== 'catalog' && (
                   <p data-testid="approve-note" className="text-[10px] font-bold text-emerald-600 normal-case tracking-normal">
                     Approving adds this service to the catalogue for every vendor and notifies them all.
+                  </p>
+                )}
+                {modalData.type === 'approved' && modalData.kind === 'catalog' && (
+                  <p data-testid="approve-note" className="text-[10px] font-bold text-emerald-600 normal-case tracking-normal">
+                    Approving lets this vendor provide this catalogue service. Only they are notified.
                   </p>
                 )}
                 <div className="flex justify-between text-xs font-black text-slate-800">
@@ -539,6 +601,49 @@ export default function VendorServiceRequests() {
                   <span className="tabular-nums text-slate-900">₹{modalData.basePrice}</span>
                 </div>
               </div>
+
+              {/* Where the new service will sit in the catalogue: the admin may correct what the vendor wrote */}
+              {editsCategory && (
+                <div className="space-y-3 text-left">
+                  <p className="text-[10px] font-bold text-slate-400 normal-case tracking-normal">
+                    Check where this service will appear in the catalogue. You can change the category and sub-category.
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label htmlFor="approve-category" className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Category</label>
+                      <input
+                        id="approve-category"
+                        data-testid="edit-category"
+                        list="approve-category-options"
+                        value={modalData.category}
+                        onChange={e => setModalData(prev => ({ ...prev, category: e.target.value }))}
+                        maxLength={100}
+                        placeholder="e.g. Dry Cleaning"
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none"
+                      />
+                      <datalist id="approve-category-options">
+                        {categorySuggestions.map(name => <option key={name} value={name} />)}
+                      </datalist>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="approve-subcategory" className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Sub Category</label>
+                      <input
+                        id="approve-subcategory"
+                        data-testid="edit-subcategory"
+                        list="approve-subcategory-options"
+                        value={modalData.subCategory}
+                        onChange={e => setModalData(prev => ({ ...prev, subCategory: e.target.value }))}
+                        maxLength={100}
+                        placeholder="e.g. Accessories"
+                        className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none"
+                      />
+                      <datalist id="approve-subcategory-options">
+                        {subCategorySuggestions.map(name => <option key={name} value={name} />)}
+                      </datalist>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Feedback Input */}
               <div className="space-y-1.5 text-left">
@@ -557,14 +662,14 @@ export default function VendorServiceRequests() {
 
               <div className="flex gap-3 pt-2">
                 <button
-                  onClick={() => setModalData(prev => ({ ...prev, isOpen: false }))}
+                  onClick={closeModal}
                   className="flex-1 py-3.5 border border-slate-200 text-slate-500 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-50 active:scale-95 transition-all"
                 >
                   Cancel
                 </button>
                 <button
-                  onClick={() => handleAction(modalData.requestId, modalData.type, modalData.message)}
-                  disabled={!modalData.message.trim() || isProcessing !== null}
+                  onClick={() => handleAction(modalData.type, modalData.message)}
+                  disabled={!modalData.message.trim() || categoryMissing || isProcessing !== null}
                   className={`flex-1 py-3.5 text-white rounded-xl text-[10px] font-black uppercase tracking-widest active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed ${modalData.type === 'approved' ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/10' : 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/10'}`}
                 >
                   {isProcessing !== null ? 'Processing...' : modalData.type === 'approved' ? 'Approve & Send' : 'Reject & Send'}

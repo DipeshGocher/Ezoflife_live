@@ -18,6 +18,25 @@ vi.mock('../../../lib/api', () => ({
     request: (...a) => api.request(...a),
   },
 }));
+// A tiny stand-in for the shared socket so a test can "push" what the server emits.
+const { fakeSocket } = vi.hoisted(() => {
+  const handlers = {};
+  const mgr = {};
+  const s = {
+    handlers, mgr,
+    on: (e, fn) => { (handlers[e] ||= new Set()).add(fn); },
+    off: (e, fn) => { handlers[e]?.delete(fn); },
+    emit: (e, data) => { [...(handlers[e] || [])].forEach((fn) => fn(data)); },
+    count: (e) => (handlers[e] ? handlers[e].size : 0),
+    io: {
+      on: (e, fn) => { (mgr[e] ||= new Set()).add(fn); },
+      off: (e, fn) => { mgr[e]?.delete(fn); },
+      fire: (e) => [...(mgr[e] || [])].forEach((fn) => fn()),
+    },
+  };
+  return { fakeSocket: s };
+});
+vi.mock('../../../lib/socket', () => ({ default: fakeSocket }));
 vi.mock('react-hot-toast', () => ({ default: toast }));
 vi.mock('../components/VendorHeader', () => ({ default: () => null }));
 
@@ -155,5 +174,123 @@ describe('Vendor "My Services" page', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeNull();
     fireEvent.click(screen.getByTestId('tab-available'));
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+});
+
+describe('Vendor "My Services" page: updates by itself when the admin decides (no hard refresh)', () => {
+  const PENDING_PROFILE = { shopDetails: { services: [
+    { id: 'a1', name: 'Wash & Fold', status: 'approved', active: true, vendorRate: 60, adminRate: 60 },
+    { id: 'a2', name: 'Pending One', status: 'pending', active: false, vendorRate: 70, adminRate: 70 },
+  ] } };
+  const APPROVED_PROFILE = { shopDetails: { services: [
+    { id: 'a1', name: 'Wash & Fold', status: 'approved', active: true, vendorRate: 60, adminRate: 60 },
+    { id: 'a2', name: 'Pending One', status: 'approved', active: false, vendorRate: 70, adminRate: 70 },
+  ] } };
+  const notify = (type = 'service_update', recipient = 'v1') =>
+    fakeSocket.emit('new_notification', { role: 'vendor', recipient, notification: { type, title: 'Service approved', message: 'ok' } });
+
+  beforeEach(() => {
+    Object.values(api).forEach((m) => m.mockReset());
+    Object.keys(fakeSocket.handlers).forEach((k) => delete fakeSocket.handlers[k]);
+    Object.keys(fakeSocket.mgr).forEach((k) => delete fakeSocket.mgr[k]);
+    localStorage.clear();
+    localStorage.setItem('user', JSON.stringify({ _id: 'v1' }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => [] }));
+    api.getProfile.mockResolvedValue(PENDING_PROFILE);
+    api.getAll.mockResolvedValue([]);
+    api.getAvailable.mockResolvedValue([]);
+    api.getRequests.mockResolvedValue([]);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const renderPage = () => render(<MemoryRouter><VendorMyServices /></MemoryRouter>);
+
+  it('shows a newly approved service in Active Services as soon as the admin approves it', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.queryByText('Wash & Fold')).not.toBeNull());
+    expect(screen.queryByText('Pending One')).toBeNull(); // still awaiting, so not active yet
+
+    api.getProfile.mockResolvedValue(APPROVED_PROFILE); // the admin approves it on the server
+    notify();                                            // ...and the server pushes the notification
+
+    await waitFor(() => expect(screen.queryByText('Pending One')).not.toBeNull());
+    expect(screen.queryByText('Wash & Fold')).not.toBeNull();
+  });
+
+  it('also reloads the Service Requests list, so the status flips from Awaiting to Approved', async () => {
+    api.getRequests.mockResolvedValue([{ requestId: 'r1', kind: 'catalog', serviceId: 'a2', name: 'Pending One', category: 'Home', subCategory: '', price: 70, unit: 'per_item', status: 'awaiting', adminMessage: '', requestedAt: '2026-11-20T10:00:00Z' }]);
+    renderPage();
+    fireEvent.click(await screen.findByTestId('tab-requests'));
+    expect((await screen.findByTestId('request-status')).dataset.status).toBe('awaiting');
+
+    api.getRequests.mockResolvedValue([{ requestId: 'r1', kind: 'catalog', serviceId: 'a2', name: 'Pending One', category: 'Home', subCategory: '', price: 70, unit: 'per_item', status: 'approved', adminMessage: 'Welcome', requestedAt: '2026-11-20T10:00:00Z' }]);
+    notify();
+    await waitFor(() => expect(screen.getByTestId('request-status').dataset.status).toBe('approved'));
+  });
+
+  it('does not flash the loading skeleton while it refreshes in the background', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.queryByText('Wash & Fold')).not.toBeNull());
+    api.getProfile.mockResolvedValue(APPROVED_PROFILE);
+    notify();
+    // the list stays on screen the whole time; it is never replaced by a skeleton
+    expect(screen.queryByText('Wash & Fold')).not.toBeNull();
+    await waitFor(() => expect(screen.queryByText('Pending One')).not.toBeNull());
+    expect(screen.queryByText('Wash & Fold')).not.toBeNull();
+  });
+
+  it('refreshes for "service_available" too, and ignores unrelated or other vendors\' notifications', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.queryByText('Wash & Fold')).not.toBeNull());
+    await new Promise((r) => setTimeout(r, 350));
+    const base = api.getRequests.mock.calls.length;
+
+    notify('order_available');              // not about services
+    notify('service_update', 'someone-else'); // another vendor
+    await new Promise((r) => setTimeout(r, 450));
+    expect(api.getRequests.mock.calls.length).toBe(base);
+
+    notify('service_available');
+    await waitFor(() => expect(api.getRequests.mock.calls.length).toBe(base + 1));
+  });
+
+  it('a burst of notifications causes one reload, not one per notification', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.queryByText('Wash & Fold')).not.toBeNull());
+    await new Promise((r) => setTimeout(r, 350));
+    const base = api.getProfile.mock.calls.length;
+    notify(); notify(); notify();
+    await waitFor(() => expect(api.getProfile.mock.calls.length).toBe(base + 1));
+    await new Promise((r) => setTimeout(r, 450));
+    expect(api.getProfile.mock.calls.length).toBe(base + 1);
+  });
+
+  it('reloads when the vendor comes back to the tab, and after the socket reconnects', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.queryByText('Wash & Fold')).not.toBeNull());
+    await new Promise((r) => setTimeout(r, 350));
+    const base = api.getProfile.mock.calls.length;
+
+    api.getProfile.mockResolvedValue(APPROVED_PROFILE);
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(screen.queryByText('Pending One')).not.toBeNull());
+    expect(api.getProfile.mock.calls.length).toBe(base + 1);
+
+    await new Promise((r) => setTimeout(r, 350));
+    fakeSocket.io.fire('reconnect');
+    await waitFor(() => expect(api.getProfile.mock.calls.length).toBe(base + 2));
+  });
+
+  it('stops listening when the page is closed', async () => {
+    const { unmount } = renderPage();
+    await waitFor(() => expect(screen.queryByText('Wash & Fold')).not.toBeNull());
+    expect(fakeSocket.count('new_notification')).toBe(1);
+    unmount();
+    expect(fakeSocket.count('new_notification')).toBe(0);
+    expect(fakeSocket.mgr.reconnect?.size || 0).toBe(0);
+    const base = api.getProfile.mock.calls.length;
+    notify();
+    await new Promise((r) => setTimeout(r, 450));
+    expect(api.getProfile.mock.calls.length).toBe(base);
   });
 });

@@ -913,8 +913,8 @@ export const getDashboardStats = async (req, res) => {
             JobApplication.countDocuments(scope.query('JobApplication', { status: 'Pending' })),
             JobApplication.countDocuments(scope.query('JobApplication', { status: { $ne: 'Pending' } })),
             
-            Service.countDocuments(scope.query('Service', { isMaster: false })),
-            Service.countDocuments(scope.query('Service', { isMaster: false, approvalStatus: 'Pending' })),
+            Promise.all([Service.countDocuments(scope.query('Service', { isMaster: false })), pendingCatalogRequestCount(req)]).then(([custom, catalog]) => custom + catalog),
+            Promise.all([Service.countDocuments(scope.query('Service', { isMaster: false, approvalStatus: 'Pending' })), pendingCatalogRequestCount(req)]).then(([custom, catalog]) => custom + catalog),
             Service.countDocuments(scope.query('Service', { isMaster: false, approvalStatus: 'Approved' })),
             Service.countDocuments(scope.query('Service', { isMaster: false, approvalStatus: 'Rejected' })),
             
@@ -1170,6 +1170,41 @@ export const registerCustomer = async (req, res) => {
     } catch (err) {
         console.error('Register Customer Error:', err);
         res.status(500).json({ message: 'Internal server error', error: err.message });
+    }
+};
+
+// How many catalogue ("Provide this service") requests are waiting, for the badges. The custom requests are
+// counted from the Service collection by the callers; this adds the ones stored inside vendor profiles.
+const pendingCatalogRequestCount = async (req) => {
+    const { listPendingCatalogRequests } = await import('../services/serviceCatalog.js');
+    return (await listPendingCatalogRequests({ filterVendors: (vendors) => filterAccountsByScope(req, vendors) })).length;
+};
+
+/**
+ * The admin queue of vendor service requests that are still waiting, from BOTH sources:
+ *   - custom:  a brand-new service the vendor invented (a Service document), and
+ *   - catalog: "Provide this service" on an existing catalogue service (stored inside the vendor's profile).
+ * Newest first. A scoped admin only sees vendors inside their own service areas.
+ */
+const pendingServiceRequestRows = async (req) => {
+    const { listPendingCatalogRequests } = await import('../services/serviceCatalog.js');
+    const scope = await createAdminReportScope(req, ['Service']);
+    const [custom, catalog] = await Promise.all([
+        Service.find(scope.query('Service', { isMaster: false, approvalStatus: 'Pending' }))
+            .populate('vendorId', 'displayName shopDetails.name phone').sort({ createdAt: -1 }).lean(),
+        listPendingCatalogRequests({ filterVendors: (vendors) => filterAccountsByScope(req, vendors) }),
+    ]);
+    return [...custom.map((c) => ({ ...c, kind: 'custom', serviceId: String(c._id) })), ...catalog]
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+};
+
+// GET /api/admin/vendor-service-requests
+export const getVendorServiceRequests = async (req, res) => {
+    try {
+        res.status(200).json(await pendingServiceRequestRows(req));
+    } catch (err) {
+        console.error('Vendor service requests error:', err);
+        res.status(500).json({ message: 'Error fetching vendor service requests' });
     }
 };
 
@@ -1775,7 +1810,7 @@ export const getSidebarCounts = async (req, res) => {
                 status: { $in: ['Pending', 'pending', 'Revision_Required'] },
                 onboardingStage: { $ne: 'Onboarded' }
             })),
-            Service.countDocuments(scope.query('Service', { isMaster: false, approvalStatus: 'Pending' })),
+            Promise.all([Service.countDocuments(scope.query('Service', { isMaster: false, approvalStatus: 'Pending' })), pendingCatalogRequestCount(req)]).then(([custom, catalog]) => custom + catalog),
             VendorMasterSupply.countDocuments(scope.query('VendorMasterSupply', { approvalStatus: 'Pending' })),
             // Only tickets still waiting on an admin (the requester wrote last). Once an admin replies or
             // changes the status the ticket drops out; tickets that pre-date the `awaiting` field count until acted on.

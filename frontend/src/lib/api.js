@@ -1175,6 +1175,18 @@ export const adminApi = {
             throw error;
         }
     },
+    // Every vendor service request still waiting for an admin: new services AND catalogue "Provide" requests.
+    getVendorServiceRequests: async () => {
+        try {
+            const response = await fetch(`${BASE_URL}/admin/vendor-service-requests`, {
+                headers: adminAuthHeaders()
+            });
+            return await readApiResponse(response);
+        } catch (error) {
+            console.error('Get Vendor Service Requests Error:', error);
+            throw error;
+        }
+    },
     updateServiceStatus: async (vendorId, serviceId, data) => {
         try {
             const response = await fetch(`${BASE_URL}/admin/vendors/${vendorId}/services/${serviceId}/status`, {

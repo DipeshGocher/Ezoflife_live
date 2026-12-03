@@ -33,6 +33,9 @@ const RULES = [
     [ANY, /^\/api\/admin\/suppliers\/[^/]+\/(approve|reject)$/, ['Registration Approval']],
     [ANY, /^\/api\/supplier\/requests(\/|$)/, ['Registration Approval']],
 
+    // Vendor service requests waiting for a decision (new services and catalogue "Provide this service")
+    [ANY, /^\/api\/admin\/vendor-service-requests$/, ['Vendor Service Request']],
+
     // User management
     [WRITE, /^\/api\/admin\/vendors\/[^/]+\/services\//, ['User Management', 'Vendor Service Request']],
     [READ, /^\/api\/admin\/suppliers$/, ['User Management', 'Vendor Supply Pricing']],

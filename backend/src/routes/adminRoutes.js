@@ -20,6 +20,7 @@ import {
     deleteVendor,
     registerCustomer,
     updateVendorServiceStatus,
+    getVendorServiceRequests,
     uploadVendorDocument,
     getAllSuppliers,
     approveSupplier,
@@ -66,6 +67,7 @@ router.patch('/users/:id/toggle-status', requireAccountScope({ allowAdmin: true 
 router.delete('/users/:id', requireAccountScope(), deleteUser);
 router.get('/vendors', getAllVendors);
 router.post('/vendors/:id/documents', requireAccountScope(), upload.single('file'), uploadVendorDocument);
+router.get('/vendor-service-requests', getVendorServiceRequests);
 router.get('/vendors/:id', requireAccountScope(), getVendorById);
 router.patch('/vendors/:vendorId/services/:serviceId/status', requireAccountScope(), updateVendorServiceStatus);
 router.delete('/vendors/:id', requireAccountScope(), deleteVendor);

@@ -1,5 +1,37 @@
 import mongoose from 'mongoose';
 
+/**
+ * Every category a support ticket can carry: the dispute / order categories, plus the ones the vendor and
+ * customer Help forms offer. A category missing from this list used to make the whole ticket fail to save.
+ */
+export const TICKET_CATEGORIES = [
+    'Missing Items',
+    'Damaged Items',
+    'Wrong Items',
+    'Payment Issue',
+    'Rider Behavior',
+    'Rider Delay',
+    'Pickup Issue',
+    'Processing Issue',
+    'Order Dispute',
+    'Customer Unreachable',
+    'Technical Issue',
+    'Billing & Payments',
+    'Onboarding Help',
+    'Service Quality',
+    'Others'
+];
+
+/**
+ * Turn whatever a client sent into a valid category. Case and spacing are forgiven; anything else (free text,
+ * a number, an object, nothing) becomes 'Others', because a category must never be the reason a request is lost.
+ */
+export const normalizeTicketCategory = (value) => {
+    if (typeof value !== 'string') return 'Others';
+    const wanted = value.replace(/\s+/g, ' ').trim().toLowerCase();
+    return TICKET_CATEGORIES.find((category) => category.toLowerCase() === wanted) || 'Others';
+};
+
 const messageSchema = new mongoose.Schema({
     sender: {
         type: mongoose.Schema.Types.ObjectId,
@@ -69,20 +101,7 @@ const ticketSchema = new mongoose.Schema({
     },
     category: {
         type: String,
-        enum: ['Missing Items', 'Damaged Items', 'Wrong Items', 'Payment Issue', 'Rider Behavior', 'Others'],
-        enum: [
-            'Missing Items',
-            'Damaged Items',
-            'Wrong Items',
-            'Payment Issue',
-            'Rider Behavior',
-            'Rider Delay',
-            'Pickup Issue',
-            'Processing Issue',
-            'Order Dispute',
-            'Customer Unreachable',
-            'Others'
-        ],
+        enum: TICKET_CATEGORIES,
         default: 'Others'
     },
     description: {

@@ -145,8 +145,11 @@ export const decideCustomService = async (service, { approved, message = '' }) =
 
         // The requester gets the catalogue entry as their own approved service (switched off until they
         // turn it on), instead of seeing the same service offered to them a second time.
-        if (vendor) {
-            const services = vendor.shopDetails?.services || [];
+        // Promoting the service may already have added an "offered" entry to every vendor in the area, this
+        // one included, so work on a fresh copy; saving the copy loaded before would fail with a VersionError.
+        const requester = vendor ? await User.findById(vendor._id) : null;
+        if (requester) {
+            const services = requester.shopDetails?.services || [];
             const oldIdx = services.findIndex((s) => String(s.id) === String(service._id));
             const entry = {
                 id: String(master._id), name: master.itemName, adminRate: master.basePrice, vendorRate: Number(service.basePrice) || master.discountedPrice,
@@ -157,9 +160,9 @@ export const decideCustomService = async (service, { approved, message = '' }) =
             else if (oldIdx !== -1) services.splice(oldIdx, 1, entry);
             else services.push(entry);
             if (existingMasterIdx !== -1 && oldIdx !== -1) services.splice(oldIdx, 1);
-            vendor.shopDetails.services = services;
-            vendor.markModified('shopDetails.services');
-            await vendor.save();
+            requester.shopDetails.services = services;
+            requester.markModified('shopDetails.services');
+            await requester.save();
         }
     } else if (vendor) {
         const e = entryFor(vendor, service._id);
@@ -195,3 +198,42 @@ export const decideCatalogRequest = async (vendor, serviceId, { approved, messag
 };
 
 export const isValidId = (v) => mongoose.Types.ObjectId.isValid(String(v || ''));
+
+/**
+ * Catalogue requests ("Provide this service") that are still waiting for an admin.
+ *
+ * These live inside the vendor's own `shopDetails.services` (status 'pending'), NOT in the Service
+ * collection, so the admin queue has to read them from the vendors. Each row has the same shape as a
+ * pending custom Service so one admin table can show both:
+ *   _id            `${vendorId}:${serviceId}`  (unique, and never clashes with a Service _id)
+ *   kind           'catalog'
+ *   vendorId       { _id, displayName, phone, shopDetails: { name } }
+ *   serviceId      the MasterService id; this is what the approve / deny endpoint takes
+ *
+ * `filterVendors(vendors)` narrows the vendors to the ones the signed-in admin may see (service-area scoping).
+ */
+export const listPendingCatalogRequests = async ({ filterVendors = async (v) => v } = {}) => {
+    const vendors = await User.find({ role: 'Vendor', 'shopDetails.services': { $elemMatch: { status: 'pending' } } })
+        .select('displayName phone role location shopDetails.name shopDetails.location shopDetails.services').lean();
+    const visible = await filterVendors(vendors);
+    const pending = [];
+    for (const v of visible) {
+        for (const s of v.shopDetails?.services || []) if (s.status === 'pending' && isValidId(s.id)) pending.push({ v, s });
+    }
+    if (!pending.length) return [];
+
+    const masters = await MasterService.find({ _id: { $in: [...new Set(pending.map(({ s }) => String(s.id)))] } })
+        .populate('categoryId', 'mainCategory subCategory').lean();
+    const byId = new Map(masters.map((m) => [String(m._id), m]));
+
+    return pending.map(({ v, s }) => {
+        const m = byId.get(String(s.id));
+        return {
+            _id: `${v._id}:${s.id}`, kind: 'catalog', serviceId: String(s.id),
+            vendorId: { _id: v._id, displayName: v.displayName, phone: v.phone, shopDetails: { name: v.shopDetails?.name } },
+            name: s.name || m?.itemName || 'Service', category: m?.categoryId?.mainCategory || 'General', subCategory: m?.categoryId?.subCategory || '',
+            basePrice: s.adminRate ?? m?.basePrice ?? 0, unit: m?.unit === 'per_kg' ? 'kg' : 'item', description: m?.description || '',
+            approvalStatus: 'Pending', createdAt: s.requestedAt || null,
+        };
+    });
+};
