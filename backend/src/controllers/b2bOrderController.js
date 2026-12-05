@@ -47,6 +47,7 @@ const buildSupplierFeeGroups = async (items, pincode) => {
             ...item,
             name: product?.materialName || item.name,
             quantity,
+            unit: product?.unit || '',
             // Store the supplier's GST-inclusive unit price from the database;
             // never trust a cart-supplied price for the order value.
             price: round2(wholesaleRate * (1 + gst / 100)),

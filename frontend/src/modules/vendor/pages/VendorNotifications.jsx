@@ -4,10 +4,11 @@ import { motion } from 'framer-motion';
 import VendorHeader from '../components/VendorHeader';
 
 import useNotificationStore from '../../../shared/stores/notificationStore';
+import { supportPath } from '../../../shared/utils/supportLinks';
 
 const VendorNotifications = () => {
     const navigate = useNavigate();
-    const { notifications, fetchNotifications, markAllAsRead } = useNotificationStore();
+    const { notifications, fetchNotifications, markAllAsRead, markAsRead } = useNotificationStore();
 
     const vendorDataRaw = localStorage.getItem('vendorData') || localStorage.getItem('user') || localStorage.getItem('userData') || '{}';
     const vendorData = JSON.parse(vendorDataRaw);
@@ -61,11 +62,19 @@ const VendorNotifications = () => {
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ delay: i * 0.07 }}
                             whileHover={{ x: 6 }}
+                            data-testid={notif.type === 'support_reply' ? 'support-notification' : undefined}
+                            onClick={() => {
+                                // A support reply opens the conversation it is about (the order chat, or My Support Requests).
+                                if (notif.type !== 'support_reply') return;
+                                if (notif.read === false) markAsRead?.(notif.id);
+                                navigate(supportPath(notif.payload, 'vendor'));
+                            }}
                             className={`flex items-start gap-5 p-5 rounded-2xl border transition-all cursor-pointer ${notif.read === false ? 'bg-white border-[#3D5AFE]/10 shadow-lg shadow-[#3D5AFE]/5' : 'bg-white border-slate-50 shadow-sm opacity-80'}`}
                         >
                             <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${iconColors[notif.type] || 'bg-slate-100 text-slate-500'}`}>
                                 <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-                                    {notif.type === 'pickup_complete' ? 'local_shipping' : 
+                                    {notif.type === 'support_reply' ? 'support_agent' :
+                                     notif.type === 'pickup_complete' ? 'local_shipping' : 
                                      notif.type === 'ready' ? 'rocket_launch' : 
                                      notif.type === 'at_shop' ? 'store' : 
                                      notif.type === 'payout' ? 'payments' : 

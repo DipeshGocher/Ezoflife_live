@@ -12,7 +12,6 @@ import { requestForToken } from "../../../lib/firebase";
 import InvoicePreview from "../components/InvoicePreview";
 import NotificationBubble from "../../../shared/components/NotificationBubble";
 import { useSupportBadges, countBubbles } from "../../../shared/stores/supportBadgeStore";
-import { useOrderActivity } from "../utils/orderActivity";
 
 const IncomingTimer = ({ duration, onExpire }) => {
   const [timeLeft, setTimeLeft] = useState(duration);
@@ -307,7 +306,7 @@ const Dashboard = () => {
     const saved = localStorage.getItem("ignored_orders");
     return saved ? JSON.parse(saved) : [];
   });
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [acceptingId, setAcceptingId] = useState(null);
   const [summary, setSummary] = useState(null);
   const [payoutHistory, setPayoutHistory] = useState([]);
@@ -450,20 +449,9 @@ const Dashboard = () => {
     };
   }, [allOrders]);
 
-  // Order-activity bubbles: new orders to accept, accepted orders not opened yet, orders that just finished.
-  const {
-    availableCount, progressUnseen, progressCount, completedCount, markProgressSeen, markCompletedSeen,
-  } = useOrderActivity(vendorId, {
-    available: poolOrders,
-    inProgress: categorizedOrders["In Progress"],
-    completed: categorizedOrders["Ready"],
-    ready: !loading,
-  });
-
-  // Being on the Completed section means the vendor has seen what finished.
-  useEffect(() => {
-    if (activeTab === "Completed" && completedCount > 0) markCompletedSeen();
-  }, [activeTab, completedCount, markCompletedSeen]);
+  // Bubbles are only for things that need the vendor: a new order waiting for a decision (black) and a support
+  // reply (red, below). A new order's bubble goes as soon as it is accepted or rejected, because it leaves the list.
+  const availableCount = poolOrders.length;
 
   const displayCompletedOrders = useMemo(() => {
     let list = categorizedOrders["Ready"] || [];
@@ -777,7 +765,7 @@ const Dashboard = () => {
                 return (
                 <button
                   key={tab}
-                  onClick={() => { setActiveTab(tab); if (tab === "Completed") markCompletedSeen(); }}
+                  onClick={() => setActiveTab(tab)}
                   className={`relative flex-1 py-3 px-1 rounded-[1.1rem] text-[9px] font-black uppercase tracking-tight transition-all flex items-center justify-center gap-1.5 ${activeTab === tab ? "bg-white text-primary shadow-lg scale-[1.02]" : "text-slate-400"}`}>
                   <span className="whitespace-nowrap">{tab}</span>
                   <span
@@ -788,13 +776,15 @@ const Dashboard = () => {
                         ? displayCompletedOrders.length
                         : (categorizedOrders[tab] || []).length}
                   </span>
-                  <NotificationBubble count={tabBubble} corner="left" />
+                  {/* Inside the tab, next to its count, so it can never look like it belongs to the neighbouring tab. */}
+                  <NotificationBubble inline count={tabBubble} />
                   <NotificationBubble
+                    inline
                     dot
                     tone="activity"
-                    count={tab === "Available" ? availableCount : tab === "In Progress" ? progressCount : completedCount}
-                    label={tab === "Available" ? "new order waiting for your decision" : tab === "In Progress" ? "order you have not opened yet" : "newly completed order"}
-                    labelPlural={tab === "Available" ? "new orders waiting for your decision" : tab === "In Progress" ? "orders you have not opened yet" : "newly completed orders"}
+                    count={tab === "Available" ? availableCount : 0}
+                    label="new order waiting for your decision"
+                    labelPlural="new orders waiting for your decision"
                   />
                 </button>
                 );
@@ -1092,9 +1082,8 @@ const Dashboard = () => {
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => { markProgressSeen(order._id); navigate(`/vendor/order/${order._id}`); }}
+                                    onClick={() => navigate(`/vendor/order/${order._id}`)}
                                     className="relative min-h-11 flex items-center justify-center gap-2 px-4 py-3 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors">
-                                    <NotificationBubble dot count={progressUnseen.has(String(order._id)) ? 1 : 0} tone="activity" label="order you have not opened yet" />
                                     View order
                                     <ArrowUpRight size={16} aria-hidden="true" />
                                   </button>

@@ -401,6 +401,7 @@ export const approveSupplier = async (req, res) => {
                                 materialName: templateItem.materialName,
                                 quantity: templateItem.quantity || '-',
                                 wholesaleRate: selectedItem.wholesaleRate || 0,
+                                unit: selectedItem.unit || templateItem.unit || '',
                                 bulkDiscount: selectedItem.bulkDiscount || 0,
                                 bulkThreshold: selectedItem.bulkThreshold || 0,
                                 isActive: 'y',
@@ -1773,6 +1774,17 @@ export const getSubAdmins = async (req, res) => {
     }
 };
 
+// Open support requests (not order disputes) still waiting on an admin, raised by the given kind of user.
+// `null` in the list also matches older tickets that have no userType (they are customer requests).
+const waitingOnAdminByType = (scope, types) => Ticket.countDocuments(scope.query('Ticket', {
+    status: { $in: ['Open', 'In Progress'] },
+    $and: [
+        { $or: [{ awaiting: 'Admin' }, { awaiting: { $exists: false } }] },
+        { $or: types.map(t => (t === null ? { userType: { $exists: false } } : { userType: t })) }
+    ],
+    category: { $nin: ['Missing Items', 'Damaged Items', 'Wrong Items'] }
+}));
+
 // Get counts for admin sidebar badges needing attention
 export const getSidebarCounts = async (req, res) => {
     try {
@@ -1788,7 +1800,10 @@ export const getSidebarCounts = async (req, res) => {
             vendorServiceCount,
             supplierProductCount,
             ticketCount,
-            disputeCount
+            disputeCount,
+            customerTicketCount,
+            vendorTicketCount,
+            supplierTicketCount
         ] = await Promise.all([
             User.countDocuments(scope.query('User', {
                 $and: [
@@ -1815,7 +1830,11 @@ export const getSidebarCounts = async (req, res) => {
             // Only tickets still waiting on an admin (the requester wrote last). Once an admin replies or
             // changes the status the ticket drops out; tickets that pre-date the `awaiting` field count until acted on.
             Ticket.countDocuments(scope.query('Ticket', { status: { $in: ['Open', 'In Progress'] }, $or: [{ awaiting: 'Admin' }, { awaiting: { $exists: false } }], category: { $nin: ['Missing Items', 'Damaged Items', 'Wrong Items'] } })),
-            Ticket.countDocuments(scope.query('Ticket', { status: { $in: ['Open', 'In Progress'] }, $or: [{ awaiting: 'Admin' }, { awaiting: { $exists: false } }], category: { $in: ['Missing Items', 'Damaged Items', 'Wrong Items'] } }))
+            Ticket.countDocuments(scope.query('Ticket', { status: { $in: ['Open', 'In Progress'] }, $or: [{ awaiting: 'Admin' }, { awaiting: { $exists: false } }], category: { $in: ['Missing Items', 'Damaged Items', 'Wrong Items'] } })),
+            // The same "waiting on an admin" count, split by who raised the request, one number per Help Desk tab.
+            waitingOnAdminByType(scope, ['Customer', null]),
+            waitingOnAdminByType(scope, ['Vendor']),
+            waitingOnAdminByType(scope, ['Supplier'])
         ]);
 
         const registrationTotal = vendorRegCount + supplierRegCount;
@@ -1827,6 +1846,9 @@ export const getSidebarCounts = async (req, res) => {
             vendorServices: vendorServiceCount,
             supplierProducts: supplierProductCount,
             supportTickets: ticketCount,
+            supportCustomerTickets: customerTicketCount,
+            supportVendorTickets: vendorTicketCount,
+            supportSupplierTickets: supplierTicketCount,
             disputes: disputeCount
         });
     } catch (err) {

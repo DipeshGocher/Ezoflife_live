@@ -30,6 +30,8 @@ const b2bOrderSchema = new mongoose.Schema({
             materialId: { type: mongoose.Schema.Types.ObjectId, ref: 'VendorMasterSupply' },
             name: { type: String, required: true },
             quantity: { type: Number, required: true },
+            // What one "quantity" is (Kg, Litre, Piece...), copied from the product when the order is placed.
+            unit: { type: String, default: '' },
             price: { type: Number, required: true },
             costPrice: { type: Number, default: null },
             gst: { type: Number, default: 18 }

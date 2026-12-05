@@ -1,4 +1,5 @@
 import { matchesFilter } from '../utils/filters';
+import { rateText } from '../../../shared/utils/supplyUnit';
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
 import React, { useEffect, useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -460,7 +461,7 @@ export default function SupplierProductRequests() {
                       {/* Wholesale Price */}
                       <td className="px-6 py-5">
                         <span className="text-xs font-black text-slate-700 tabular-nums whitespace-nowrap">
-                          ₹{req.wholesaleRate}
+                          {rateText(req.wholesaleRate, req.unit)}
                         </span>
                       </td>
                       {/* Bulk Rate */}
@@ -603,7 +604,7 @@ export default function SupplierProductRequests() {
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Product Details</p>
                 <div className="flex justify-between text-xs font-black text-slate-800">
                   <span className="uppercase">{modalData.productName}</span>
-                  <span className="tabular-nums text-slate-900">₹{modalData.wholesaleRate}</span>
+                  <span className="tabular-nums text-slate-900">{rateText(modalData.wholesaleRate, modalData.fullRequest?.unit)}</span>
                 </div>
               </div>
 
@@ -717,7 +718,7 @@ export default function SupplierProductRequests() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="border border-slate-100 p-4 rounded-2xl flex flex-col justify-center">
                       <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Wholesale Rate</span>
-                      <span className="text-base font-black text-slate-900">₹{detailProduct.wholesaleRate} <span className="text-[9px] text-slate-400 font-bold uppercase">/ {detailProduct.quantity || 'Unit'}</span></span>
+                      <span className="text-base font-black text-slate-900">{rateText(detailProduct.wholesaleRate, detailProduct.unit)} <span className="text-[9px] text-slate-400 font-bold uppercase">(Stock: {detailProduct.quantity || '—'})</span></span>
                     </div>
                     <div className="border border-slate-100 p-4 rounded-2xl flex flex-col justify-center">
                       <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">GST & HSN</span>

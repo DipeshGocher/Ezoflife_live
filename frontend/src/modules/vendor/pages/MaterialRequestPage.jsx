@@ -8,6 +8,7 @@ import { materialApi, b2bOrderApi, adminApi, BASE_URL } from "../../../lib/api";
 import toast from "react-hot-toast";
 import B2BInvoicePrint from "../components/B2BInvoicePrint";
 import { Printer, X, FileText } from "lucide-react";
+import { rateText } from "../../../shared/utils/supplyUnit";
 
 const parseSupplierInfo = (facilityName, phoneFromItem) => {
   let name = facilityName || "";
@@ -701,7 +702,7 @@ const MaterialRequestPage = () => {
                                   <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-bold">
                                     Wholesale:{" "}
                                     <strong className="text-slate-900">
-                                      ₹{item.wholesaleRate}
+                                      {rateText(item.wholesaleRate, item.unit)}
                                     </strong>
                                   </span>
                                 </div>
@@ -1442,7 +1443,7 @@ const MaterialRequestPage = () => {
                       Wholesale Rate
                     </h5>
                     <p className="text-lg font-black text-slate-900 mt-1">
-                      ₹{detailModal.item.wholesaleRate}
+                      {rateText(detailModal.item.wholesaleRate, detailModal.item.unit)}
                     </p>
                     <p className="text-[8px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">
                       +GST & markup

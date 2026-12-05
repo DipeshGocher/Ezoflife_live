@@ -2,6 +2,8 @@ import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
+import NotificationBubble from '../../../shared/components/NotificationBubble';
+import { useSupportBadges } from '../../../shared/stores/supportBadgeStore';
 
 const MoreMenuPage = () => {
   const navigate = useNavigate();
@@ -11,6 +13,8 @@ const MoreMenuPage = () => {
   const isVendor = user.role?.toLowerCase() === 'vendor';
   const isSupplier = user.role?.toLowerCase() === 'supplier';
   const isPartner = isVendor || isSupplier;
+  // Replies to requests raised from Help & FAQ (they are not on any order, so this is where they are announced).
+  const { generalTotal } = useSupportBadges(!!localStorage.getItem('token') && !isSupplier);
 
   const menuSections = useMemo(() => {
     const sections = [
@@ -90,9 +94,12 @@ const MoreMenuPage = () => {
                   <span className="block font-black text-[13px] tracking-tight leading-none text-slate-900 group-hover:text-slate-950">{item.title}</span>
                 </div>
               </div>
-              <span className="material-symbols-outlined text-[10px] transition-transform group-hover:translate-x-1 text-slate-200">
-                arrow_forward_ios
-              </span>
+              <div className="flex items-center gap-2">
+                {item.path === "/user/support" && <NotificationBubble inline count={generalTotal} label="new support reply" />}
+                <span className="material-symbols-outlined text-[10px] transition-transform group-hover:translate-x-1 text-slate-200">
+                  arrow_forward_ios
+                </span>
+              </div>
             </motion.button>
           ))}
         </motion.div>

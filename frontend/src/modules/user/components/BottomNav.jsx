@@ -22,11 +22,16 @@ const BottomNav = () => {
   const hasSession = (() => {
     try { return !!localStorage.getItem("token"); } catch { return false; }
   })();
-  const { total: supportTotal } = useSupportBadges(hasSession && (userRole === "customer" || userRole === "vendor"));
-  const bubbleFor = (path) =>
-    (userRole === "customer" && path === "/user/orders") || (userRole === "vendor" && path === "/vendor/dashboard")
-      ? supportTotal
-      : 0;
+  const { orderTotal, generalTotal } = useSupportBadges(hasSession && (userRole === "customer" || userRole === "vendor"));
+  // A customer's order replies are NOT shown on "My Orders" here: that page marks them itself, on the Active Orders /
+  // Past Orders tab and on the order that holds the reply, so a dot never appears next to an empty page.
+  // The vendor Dashboard counts only replies that sit on an order. A reply to a Help & FAQ request is not on any
+  // order, so it lights "More" (where Help & FAQ lives).
+  const bubbleFor = (path) => {
+    if (userRole === "vendor" && path === "/vendor/dashboard") return orderTotal;
+    if ((userRole === "customer" || userRole === "vendor") && path === "/user/more") return generalTotal;
+    return 0;
+  };
 
   const navItems = useMemo(() => {
     switch (userRole) {

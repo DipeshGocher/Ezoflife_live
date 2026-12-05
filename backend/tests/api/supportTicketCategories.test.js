@@ -124,15 +124,13 @@ describe('the existing categories and rules still behave', () => {
     });
 });
 
-describe('editing a ticket cannot lose it over a category either', () => {
-    test('PUT with a free-text category keeps the ticket valid (Others), a real one is kept', async () => {
-        const made = await create(vendor, { subject: 'edit me', category: 'Others', description: 'first' });
-        const put = (category) => api(env.baseUrl, `/api/tickets/${made.body._id}`, { token: vendor.token, method: 'PUT', body: { category } });
-        const a = await put('Whatever I typed');
-        assert.equal(a.status, 200, JSON.stringify(a.body));
-        assert.equal((await stored(made.body._id)).category, 'Others');
-        const b = await put('Technical Issue');
-        assert.equal(b.status, 200, JSON.stringify(b.body));
-        assert.equal((await stored(made.body._id)).category, 'Technical Issue');
+describe('editing a ticket changes only its heading, never its category', () => {
+    test('PUT with a category and a heading changes the heading and leaves the category alone', async () => {
+        const made = await create(vendor, { subject: 'edit me', category: 'Technical Issue', description: 'first' });
+        const res = await api(env.baseUrl, `/api/tickets/${made.body._id}`, { token: vendor.token, method: 'PUT', body: { subject: 'New heading', category: 'Whatever I typed' } });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        const t = await stored(made.body._id);
+        assert.equal(t.subject, 'New heading');
+        assert.equal(t.category, 'Technical Issue');
     });
 });

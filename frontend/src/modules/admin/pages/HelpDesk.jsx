@@ -39,11 +39,21 @@ export default function HelpDesk() {
     const s = io(SOCKET_URL, { auth: socketAuth, autoConnect: true, reconnection: true });
     socketRef.current = s;
 
+    // The admins' pool carries ticket-wide news (new tickets, renamed headings). Join on every (re)connect.
+    s.on('connect', () => s.emit('join_room', 'admins_pool'));
+
     s.on('new_ticket', (newTicket) => {
       setTickets(prev => {
         if (prev.some(t => t._id === newTicket._id)) return prev;
         return [newTicket, ...prev];
       });
+    });
+
+    // A customer / vendor renamed their request: show the new heading in the list and the open chat at once.
+    s.on('ticket_updated', ({ ticketId, subject } = {}) => {
+      if (!ticketId || typeof subject !== 'string') return;
+      setTickets(prev => prev.map(t => (t._id === ticketId ? { ...t, subject } : t)));
+      setSelectedTicket(prev => (prev && prev._id === ticketId ? { ...prev, subject } : prev));
     });
 
     return () => {
@@ -484,6 +494,7 @@ export default function HelpDesk() {
                            {getTicketRole(selectedTicket)}
                          </span>
                        </div>
+                       <p data-testid="admin-ticket-subject" className="mt-1.5 text-sm font-bold text-slate-700 break-words">{selectedTicket.subject}</p>
                        <div className="flex flex-wrap items-center gap-3 mt-1.5">
                          {getTicketPartyPhone(selectedTicket) && (
                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">{getTicketPartyPhone(selectedTicket)}</span>

@@ -299,20 +299,77 @@ describe('Customer dot: opening the chat settles it, the next support reply rais
         assert.equal((await api(env.baseUrl, `/api/tickets/${c2._id}/seen`, { method: 'POST' })).status, 401);
     });
 
-    test('vendor bubbles keep the stricter rule: opening the chat does not settle them', async () => {
+    test('vendors are the same: reading the conversation settles the bubble, the next support reply raises it again', async () => {
         await reply(v1._id, admin.token, 'vendor: please confirm');
         assert.ok((await awaiting(vendor)).tickets.some(t => String(t.ticketId) === v1._id));
         const res = await seen(v1._id, vendor);
         assert.equal(res.status, 200);
-        assert.equal(res.body.settled, false);
-        assert.ok((await awaiting(vendor)).tickets.some(t => String(t.ticketId) === v1._id), 'still there until the vendor acts');
-        await reply(v1._id, vendor.token, 'confirmed');
+        assert.equal(res.body.settled, true);
+        assert.equal((await awaiting(vendor)).tickets.some(t => String(t.ticketId) === v1._id), false, 'read, so the bubble is gone');
+        // merely listing does not settle anything that is new
+        await reply(v1._id, admin.token, 'vendor: one more thing');
+        assert.ok((await awaiting(vendor)).tickets.some(t => String(t.ticketId) === v1._id), 'a new reply raises it again');
+        assert.equal((await setStatus(v1._id, 'In Progress')).status, 200);
+        assert.ok((await awaiting(vendor)).tickets.some(t => String(t.ticketId) === v1._id), 'and so does a status change');
+        await seen(v1._id, vendor);
         assert.equal((await awaiting(vendor)).tickets.some(t => String(t.ticketId) === v1._id), false);
+    });
+
+    test('someone who did not raise the ticket cannot settle the vendor bubble', async () => {
+        await reply(v1._id, admin.token, 'vendor: ping');
+        const other = await seen(v1._id, customer);
+        assert.ok(other.status === 403 || other.body.settled === false, 'not the requester: nothing settles');
+        assert.ok((await awaiting(vendor)).tickets.some(t => String(t.ticketId) === v1._id));
+        await seen(v1._id, vendor);
     });
 
     test('settling never changes what the admin sees waiting', async () => {
         const countBefore = (await adminCounts()).supportTickets;
         await seen(c2._id, customer);
         assert.equal((await adminCounts()).supportTickets, countBefore);
+    });
+});
+
+describe('Admin sidebar: one number per Help Desk tab (Customer / Vendor / Supplier issues)', () => {
+    const by = async () => { const c = await adminCounts(); return { cust: c.supportCustomerTickets, vend: c.supportVendorTickets, supp: c.supportSupplierTickets, all: c.supportTickets }; };
+    let customerTicket, vendorTicket;
+
+    test('a customer request raises only the Customer count, a vendor request only the Vendor count', async () => {
+        const base = await by();
+        customerTicket = (await open(customer, null, { subject: 'Cust help' })).body._id;
+        let now = await by();
+        assert.deepEqual([now.cust, now.vend, now.supp, now.all], [base.cust + 1, base.vend, base.supp, base.all + 1]);
+
+        vendorTicket = (await open(vendor, null, { subject: 'Vendor help' })).body._id;
+        now = await by();
+        assert.deepEqual([now.cust, now.vend, now.supp, now.all], [base.cust + 1, base.vend + 1, base.supp, base.all + 2]);
+    });
+
+    test('the three tab counts always add up to the Support Tickets total', async () => {
+        const n = await by();
+        assert.equal(n.cust + n.vend + n.supp, n.all);
+    });
+
+    test('an admin reply counts only that tab down', async () => {
+        const base = await by();
+        assert.equal((await reply(vendorTicket, admin.token, 'On it')).status, 200);
+        const now = await by();
+        assert.deepEqual([now.cust, now.vend, now.all], [base.cust, base.vend - 1, base.all - 1]);
+    });
+
+    test('the requester writing back brings the number back on that tab; resolving removes it', async () => {
+        const base = await by();
+        await reply(vendorTicket, vendor.token, 'Still stuck');
+        assert.equal((await by()).vend, base.vend + 1);
+        await setStatus(vendorTicket, 'Resolved');
+        assert.equal((await by()).vend, base.vend);
+        await setStatus(customerTicket, 'Resolved');
+        assert.equal((await by()).cust, base.cust - 1);
+    });
+
+    test('order disputes are not in any of the three tab counts', async () => {
+        const base = await by();
+        await open(customer, null, { category: 'Damaged Items', subject: 'Broken' });
+        assert.deepEqual(await by(), base);
     });
 });

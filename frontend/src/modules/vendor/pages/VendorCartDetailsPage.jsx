@@ -22,6 +22,7 @@ import { b2bOrderApi, authApi } from "../../../lib/api";
 import toast from "react-hot-toast";
 import { calculateVendorCart } from "../utils/vendorCartCalculations";
 import RepeatOrderOption from "../components/RepeatOrderOption";
+import { unitLabel } from "../../../shared/utils/supplyUnit";
 
 const VendorCartDetailsPage = () => {
   const navigate = useNavigate();
@@ -507,7 +508,7 @@ const VendorCartDetailsPage = () => {
                           </h4>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <span className="text-[11px] text-slate-500 font-medium">
-                              ₹{item.wholesaleRate.toFixed(2)} / unit
+                              ₹{item.wholesaleRate.toFixed(2)} / {unitLabel(item.unit)}
                             </span>
                             <span className="text-[9px] font-semibold text-slate-600 bg-slate-200/80 px-1.5 py-0.2 rounded">
                               {item.gst || 18}% GST

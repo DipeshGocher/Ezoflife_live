@@ -30,11 +30,12 @@ export const resolveProductTaxonomy = ({
 };
 
 /** Human-readable list of what is missing, for a specific error toast. */
-export const missingProductFields = ({ product, category, subCategory }, wholesaleRate) => {
+export const missingProductFields = ({ product, category, subCategory }, wholesaleRate, unit) => {
   const missing = [];
   if (!product) missing.push('Product name');
   if (!category) missing.push('Category');
   if (!subCategory) missing.push('Sub category');
   if (!Number(wholesaleRate)) missing.push('Wholesale rate');
+  if (!(typeof unit === 'string' && unit.trim())) missing.push('Unit (what the rate is per)');
   return missing;
 };

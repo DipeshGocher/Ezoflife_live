@@ -1,5 +1,6 @@
 import { filterCondition, textFilter, priceFilter } from '../utils/queryFilters.js';
 import { exactCaseInsensitive } from '../utils/escapeRegex.js';
+import { normalizeUnit, parseRate } from '../utils/supplyUnit.js';
 import VendorMasterSupply from '../models/VendorMasterSupply.js';
 import VendorSupplyCategory from '../models/VendorSupplyCategory.js';
 import SupplierApplication from '../models/SupplierApplication.js';
@@ -121,9 +122,35 @@ const canManageSupply = async (req, supply) => {
     return Boolean(phone) && supply.supplierId === `SUP-${phone.slice(-4)}`;
 };
 
+/**
+ * Checks the rate / unit / stock a supplier or admin typed, so a rate always says what it is for.
+ * `isCreate`: a new product must have a unit and a rate; an edit may leave them out (then they stay as they were).
+ * @returns {{ error?: string, unit?: string }} `unit` is set only when one was sent (or is required).
+ */
+const checkRateFields = (body, { isCreate }) => {
+    if (isCreate || body.wholesaleRate !== undefined) {
+        if (parseRate(body.wholesaleRate) === null) return { error: 'Enter the wholesale rate as a number, zero or more.' };
+    }
+    for (const field of ['costPrice', 'bulkDiscount', 'bulkThreshold', 'movFreeDelivery']) {
+        if (body[field] !== undefined && body[field] !== '' && parseRate(body[field]) === null) return { error: `${field} must be a number, zero or more.` };
+    }
+    if (body.quantity !== undefined && body.quantity !== null && String(body.quantity).trim() !== '' && String(body.quantity).trim() !== '-'
+        && !/^\d+(\.\d+)?(\s+\S.*)?$/.test(String(body.quantity).trim())) {
+        return { error: 'Enter the available stock as a number, like 500.' };
+    }
+    if (isCreate || body.unit !== undefined) {
+        const unit = normalizeUnit(body.unit, { required: true });
+        if (!unit.ok) return { error: unit.message };
+        return { unit: unit.unit };
+    }
+    return {};
+};
+
 export const vendorMasterSupplyController = {
     create: async (req, res) => {
         try {
+            const rateCheck = checkRateFields(req.body, { isCreate: true });
+            if (rateCheck.error) return res.status(400).json({ message: rateCheck.error });
             const { 
                 materialName, categoryId, categoryName, subCategoryName, hsnCode, gst, brand, quantity, 
                 wholesaleRate, costPrice, bulkDiscount, bulkThreshold, isActive,
@@ -178,6 +205,7 @@ export const vendorMasterSupplyController = {
                 materialName,
                 quantity,
                 wholesaleRate,
+                unit: rateCheck.unit,
                 costPrice: Number(costPrice) || 0,
                 bulkDiscount,
                 bulkThreshold,
@@ -327,6 +355,8 @@ export const vendorMasterSupplyController = {
     update: async (req, res) => {
         try {
             const { id } = req.params;
+            const rateCheck = checkRateFields(req.body, { isCreate: false });
+            if (rateCheck.error) return res.status(400).json({ message: rateCheck.error });
             const { 
                 materialName, categoryId, hsnCode, gst, brand, quantity, 
                 wholesaleRate, costPrice, bulkDiscount, bulkThreshold, isActive,
@@ -350,6 +380,8 @@ export const vendorMasterSupplyController = {
                 deliveryFrequency, movFreeDelivery, supplierId, supplierFacilityName,
                 description, images
             };
+            if (rateCheck.unit !== undefined) updates.unit = rateCheck.unit;
+            else delete updates.unit;
             if (req.user?.role !== 'Admin') {
                 // Suppliers can't approve their own edits or hand the product to someone else.
                 updates.approvalStatus = 'Pending';
@@ -465,6 +497,7 @@ export const vendorMasterSupplyController = {
                         materialName: itemData.materialName,
                         quantity: itemData.quantity || '1 Unit',
                         wholesaleRate: Number(itemData.wholesaleRate) || 0,
+                        unit: normalizeUnit(itemData.unit, { required: false }).unit || '',
                         bulkDiscount: Number(itemData.bulkDiscount) || 0,
                         bulkThreshold: Number(itemData.bulkThreshold) || 0,
                         isActive: itemIsActive,
@@ -633,6 +666,7 @@ export const vendorMasterSupplyController = {
                     price: basePrice,
                     basePrice: basePrice,
                     wholesaleRate: item.wholesaleRate,
+                    unit: item.unit || '',
                     gst: gst,
                     platformFeeRule,
                     platformFeeLabel: describeFeeRule(platformFeeRule),

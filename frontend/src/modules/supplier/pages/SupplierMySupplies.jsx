@@ -8,6 +8,9 @@ import { vendorMasterSupplyApi, vendorSupplyCategoryApi, mediaApi, supplierServi
 import toast from 'react-hot-toast';
 import { Loader2 } from 'lucide-react';
 import { resolveProductTaxonomy, missingProductFields } from '../utils/productForm';
+import UnitPicker from '../../../shared/components/UnitPicker';
+import FreeDeliveryHint from '../components/FreeDeliveryHint';
+import { unitLabel, rateText, stockProblem } from '../../../shared/utils/supplyUnit';
 
 const SupplierMySupplies = () => {
     const navigate = useNavigate();
@@ -105,6 +108,7 @@ const SupplierMySupplies = () => {
                     gst: matched.gst || 18,
                     quantity: matched.quantity || '-',
                     wholesaleRate: matched.wholesaleRate || 0,
+                    unit: matched.unit || '',
                     costPrice: matched.costPrice || 0,
                     bulkDiscount: matched.bulkDiscount || 0,
                     bulkThreshold: matched.bulkThreshold || 0,
@@ -126,6 +130,7 @@ const SupplierMySupplies = () => {
                 gst: 18,
                 quantity: '-',
                 wholesaleRate: 0,
+                unit: '',
                 costPrice: 0,
                 bulkDiscount: 0,
                 bulkThreshold: 0,
@@ -160,6 +165,7 @@ const SupplierMySupplies = () => {
     }, [categories, selectedCategoryOption]);
     const [editForm, setEditForm] = useState({
         wholesaleRate: 0,
+        unit: '',
         costPrice: 0,
         bulkDiscount: 0,
         bulkThreshold: 0,
@@ -179,6 +185,7 @@ const SupplierMySupplies = () => {
         setEditingSupply(supply);
         setEditForm({
             wholesaleRate: supply.wholesaleRate || 0,
+            unit: supply.unit || '',
             costPrice: supply.costPrice || 0,
             bulkDiscount: supply.bulkDiscount || 0,
             bulkThreshold: supply.bulkThreshold || 0,
@@ -212,6 +219,7 @@ const SupplierMySupplies = () => {
         gst: 18,
         quantity: '-',
         wholesaleRate: 0,
+        unit: '',
         costPrice: 0,
         bulkDiscount: 0,
         bulkThreshold: 0,
@@ -268,9 +276,14 @@ const SupplierMySupplies = () => {
         });
         const { product: finalProductName, category: finalCategory, subCategory: finalSubCategory } = resolved;
 
-        const missing = missingProductFields(resolved, createForm.wholesaleRate);
+        const missing = missingProductFields(resolved, createForm.wholesaleRate, createForm.unit);
         if (missing.length > 0) {
             toast.error(`Please fill: ${missing.join(', ')}`);
+            return;
+        }
+        const stockIssue = stockProblem(createForm.quantity);
+        if (stockIssue) {
+            toast.error(stockIssue);
             return;
         }
 
@@ -287,6 +300,7 @@ const SupplierMySupplies = () => {
                 categoryName: finalCategory,
                 subCategoryName: finalSubCategory,
                 wholesaleRate: Number(createForm.wholesaleRate) || 0,
+                unit: createForm.unit,
                 costPrice: Number(createForm.costPrice) || 0,
                 bulkDiscount: Number(createForm.bulkDiscount) || 0,
                 bulkThreshold: Number(createForm.bulkThreshold) || 0,
@@ -318,6 +332,7 @@ const SupplierMySupplies = () => {
                     gst: 18,
                     quantity: '-',
                     wholesaleRate: 0,
+                    unit: '',
                     costPrice: 0,
                     bulkDiscount: 0,
                     bulkThreshold: 0,
@@ -383,10 +398,24 @@ const SupplierMySupplies = () => {
     };
 
     const handleSaveEdit = async () => {
+        if (!editForm.unit) {
+            toast.error('Please choose the unit the wholesale rate is for');
+            return;
+        }
+        if (!(Number(editForm.wholesaleRate) > 0)) {
+            toast.error('Please enter a wholesale rate above 0');
+            return;
+        }
+        const stockIssue = stockProblem(editForm.quantity);
+        if (stockIssue) {
+            toast.error(stockIssue);
+            return;
+        }
         try {
             const payload = {
                 ...editingSupply,
                 wholesaleRate: Number(editForm.wholesaleRate) || 0,
+                unit: editForm.unit,
                 costPrice: Number(editForm.costPrice) || 0,
                 bulkDiscount: Number(editForm.bulkDiscount) || 0,
                 bulkThreshold: Number(editForm.bulkThreshold) || 0,
@@ -465,6 +494,7 @@ const SupplierMySupplies = () => {
                         const payload = {
                             ...item,
                             wholesaleRate: Number(item.wholesaleRate) || 0,
+                            unit: item.unit || undefined,
                             costPrice: Number(item.costPrice) || 0,
                             bulkDiscount: Number(item.bulkDiscount) || 0,
                             bulkThreshold: Number(item.bulkThreshold) || 0,
@@ -701,7 +731,7 @@ const SupplierMySupplies = () => {
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="border border-slate-100 p-4 rounded-2xl flex flex-col justify-center">
                                     <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Wholesale Rate</span>
-                                    <span className="text-lg font-black text-slate-900">₹{supply.wholesaleRate || 0} <span className="text-[10px] text-slate-400 font-bold uppercase">(Stock: {supply.quantity})</span></span>
+                                    <span className="text-lg font-black text-slate-900">{rateText(supply.wholesaleRate || 0, supply.unit)} <span className="text-[10px] text-slate-400 font-bold uppercase">(Stock: {supply.quantity})</span></span>
                                 </div>
                                 <div className="border border-slate-100 p-4 rounded-2xl flex flex-col justify-center">
                                     <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">GST & HSN</span>
@@ -714,7 +744,7 @@ const SupplierMySupplies = () => {
                                     </div>
                                     <div className="text-right">
                                         <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest block mb-0.5">Bulk Threshold</span>
-                                        <span className="text-xs font-black text-slate-800">{supply.bulkThreshold || 0} Units</span>
+                                        <span className="text-xs font-black text-slate-800">{supply.bulkThreshold || 0} {unitLabel(supply.unit)}</span>
                                     </div>
                                 </div>
                             </div>
@@ -881,19 +911,25 @@ const SupplierMySupplies = () => {
                                           type="text"
                                           value={editForm.quantity}
                                           onChange={(e) => setEditForm({...editForm, quantity: e.target.value})}
-                                          placeholder="e.g. 500"
+                                          placeholder="e.g. 500" inputMode="decimal"
                                           className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all"
                                         />
                                     </div>
                                 </div>
 
+                                <div className="space-y-1.5 text-left">
+                                    <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"What one unit means for your price and stock, e.g. Kg, Litre or Piece. If the pack has a size, write it too, e.g. Bag of 5 Kg."}>UNIT (PRICE IS PER)</FieldLabel>
+                                    <UnitPicker value={editForm.unit} onChange={(unit) => setEditForm((prev) => ({ ...prev, unit }))} className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all" />
+                                </div>
+
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"The price per unit that vendors pay you, before GST."}>WHOLESALE RATE (₹)</FieldLabel>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"The price for one unit that vendors pay you, before GST. Pick the unit first (Kg, Litre, Piece...)."}>WHOLESALE RATE (₹ per {editForm.unit || 'unit'})</FieldLabel>
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                             <input 
                                               type="number"
+                                              min="0"
                                               value={editForm.wholesaleRate}
                                               onChange={(e) => setEditForm({...editForm, wholesaleRate: e.target.value})}
                                               className="w-full pl-8 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all"
@@ -940,11 +976,13 @@ const SupplierMySupplies = () => {
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                             <input 
                                               type="number"
+                                              min="0"
                                               value={editForm.movFreeDelivery}
                                               onChange={(e) => setEditForm({...editForm, movFreeDelivery: e.target.value})}
                                               className="w-full pl-8 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all"
                                             />
                                         </div>
+                                        <FreeDeliveryHint value={editForm.movFreeDelivery} />
                                     </div>
                                 </div>
 
@@ -1209,15 +1247,20 @@ const SupplierMySupplies = () => {
                                             type="text"
                                             value={createForm.quantity}
                                             onChange={(e) => setCreateForm({...createForm, quantity: e.target.value})}
-                                            placeholder="e.g. 500"
+                                            placeholder="e.g. 500" inputMode="decimal"
                                             className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all placeholder:text-slate-300"
                                         />
                                     </div>
                                 </div>
 
+                                <div className="space-y-1.5 text-left">
+                                    <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"What one unit means for your price and stock, e.g. Kg, Litre or Piece. If the pack has a size, write it too, e.g. Bag of 5 Kg."}>UNIT (PRICE IS PER)</FieldLabel>
+                                    <UnitPicker value={createForm.unit} onChange={(unit) => setCreateForm((prev) => ({ ...prev, unit }))} className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all" />
+                                </div>
+
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
-                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"The price per unit that vendors pay you, before GST."}>WHOLESALE RATE (₹)</FieldLabel>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" required hint={"The price for one unit that vendors pay you, before GST. Pick the unit first (Kg, Litre, Piece...)."}>WHOLESALE RATE (₹ per {createForm.unit || 'unit'})</FieldLabel>
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                             <input 
@@ -1283,6 +1326,7 @@ const SupplierMySupplies = () => {
                                                 className="w-full pl-8 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all placeholder:text-slate-300"
                                             />
                                         </div>
+                                        <FreeDeliveryHint value={createForm.movFreeDelivery} />
                                     </div>
                                 </div>
 
@@ -1690,7 +1734,7 @@ const SupplierMySupplies = () => {
                                                         </td>
                                                         <td className="p-4">
                                                             <div className="text-xs font-black text-slate-900 bg-slate-50 px-3 py-2 rounded-xl inline-block border border-slate-100">
-                                                                ₹{item.wholesaleRate || 0}
+                                                                {rateText(item.wholesaleRate || 0, item.unit)}
                                                             </div>
                                                         </td>
                                                         <td className="p-4">
@@ -1707,7 +1751,7 @@ const SupplierMySupplies = () => {
                                                             {item.bulkDiscount || item.bulkThreshold ? (
                                                                 <div className="flex flex-col">
                                                                     <span className="text-xs font-black text-slate-900">{item.bulkDiscount || 0}% Off</span>
-                                                                    <span className="text-[9px] text-slate-400 font-bold">Min: {item.bulkThreshold || 0} Units</span>
+                                                                    <span className="text-[9px] text-slate-400 font-bold">Min: {item.bulkThreshold || 0} {unitLabel(item.unit)}</span>
                                                                 </div>
                                                             ) : (
                                                                 <span className="text-xs font-bold text-slate-400">—</span>

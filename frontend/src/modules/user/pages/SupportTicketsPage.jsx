@@ -4,6 +4,7 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import useSupportBadgeStore from '../../../shared/stores/supportBadgeStore';
 import { ticketApi } from '../../../lib/api';
+import SupportTicketModal from '../../../shared/components/SupportTicketModal';
 import toast from 'react-hot-toast';
 
 const SupportTicketsPage = () => {
@@ -24,21 +25,18 @@ const SupportTicketsPage = () => {
     const [tickets, setTickets] = useState([]);
     const [loading, setLoading] = useState(true);
     const [showCreateModal, setShowCreateModal] = useState(false);
-    const [newTicket, setNewTicket] = useState({ 
-        subject: '', 
-        category: 'Others', 
-        description: '',
-        orderId: ''
-    });
+    // Something another screen wants the new-request form to start with (e.g. an order problem).
+    const [createInitial, setCreateInitial] = useState(null);
     const [selectedTicket, setSelectedTicket] = useState(null);
     const [chatMessage, setChatMessage] = useState('');
     const [isSending, setIsSending] = useState(false);
     
-    // Edit/Delete States
+    // Edit (heading only) / Delete states
     const [editingTicket, setEditingTicket] = useState(null);
+    const [editHeading, setEditHeading] = useState('');
     const [isDeleting, setIsDeleting] = useState(false);
     
-    const chatEndRef = useRef(null);
+    const messagesRef = useRef(null);
 
     const fetchTickets = async () => {
         try {
@@ -77,7 +75,7 @@ const SupportTicketsPage = () => {
 
     useEffect(() => {
         if (location.state?.preFill) {
-            setNewTicket({
+            setCreateInitial({
                 subject: location.state.preFill.subject || '',
                 category: location.state.preFill.category || 'Others',
                 description: location.state.preFill.description || '',
@@ -87,33 +85,40 @@ const SupportTicketsPage = () => {
         }
     }, [location.state]);
 
+    // Keep the newest message in view by scrolling the message list itself. Scrolling the whole page
+    // (scrollIntoView) pushed the heading card off the top and hid it until the user scrolled back up.
     useEffect(() => {
-        chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        const list = messagesRef.current;
+        if (list) list.scrollTop = list.scrollHeight;
     }, [selectedTicket?.messages]);
 
-    const handleCreateTicket = async () => {
-        if (!newTicket.subject || !newTicket.description) return;
+    const closeEditModal = () => {
+        setEditingTicket(null);
+        setEditHeading('');
+    };
+
+    // A new request is raised with the shared form (SupportTicketModal): the same one as on the Help & FAQ page.
+    const handleCreated = (ticket) => {
+        if (ticket?._id) setTickets(prev => [ticket, ...prev]);
+        setCreateInitial(null);
+    };
+
+    // Once a request is sent only its heading can change; the message already sent stays as it is.
+    const headingChanged = !!editingTicket && editHeading.trim() !== (editingTicket.subject || '').trim();
+    const canSaveHeading = !!editHeading.trim() && headingChanged && !isSending;
+
+    const handleSaveHeading = async () => {
+        if (!canSaveHeading) return;
         try {
             setIsSending(true);
-            if (editingTicket) {
-                // Update Logic
-                const res = await ticketApi.updateTicket(editingTicket._id, newTicket);
-                setTickets(tickets.map(t => t._id === editingTicket._id ? { ...t, ...res } : t));
-                toast.success('Ticket updated successfully!');
-            } else {
-                // Create Logic
-                const res = await ticketApi.createTicket({ 
-                    customer: userId, 
-                    ...newTicket 
-                });
-                toast.success('Ticket created successfully!');
-                setTickets([res, ...tickets]);
-            }
-            setShowCreateModal(false);
-            setEditingTicket(null);
-            setNewTicket({ subject: '', category: 'Others', description: '', orderId: '' });
+            const res = await ticketApi.updateTicket(editingTicket._id, { subject: editHeading.trim() });
+            const subject = res?.subject ?? editHeading.trim();
+            setTickets(tickets.map(t => t._id === editingTicket._id ? { ...t, subject } : t));
+            setSelectedTicket(prev => (prev && prev._id === editingTicket._id ? { ...prev, subject } : prev));
+            toast.success('Heading updated');
+            closeEditModal();
         } catch (err) {
-            toast.error(editingTicket ? 'Failed to update ticket' : 'Ticket not created. Please try again.');
+            toast.error('Failed to update the heading');
         } finally {
             setIsSending(false);
         }
@@ -187,11 +192,15 @@ const SupportTicketsPage = () => {
                 )}
             </header>
 
-            <main className="flex-grow pt-16 pb-32 px-6 max-w-2xl mx-auto w-full">
+            {/* The fixed header is ~72px tall (40px button + 16px padding top and bottom); pt-24 clears it with some air. */}
+            <main className="flex-grow pt-24 pb-32 px-6 max-w-2xl mx-auto w-full">
                 {selectedTicket ? (
                     /* Chat Interface */
-                    <div className="flex flex-col h-full">
-                        <div className="mb-6 bg-primary/5 p-4 rounded-3xl border border-primary/10">
+                    <div
+                        data-testid="ticket-chat"
+                        className="fixed inset-x-0 top-[72px] bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 flex flex-col bg-background max-w-2xl mx-auto w-full"
+                    >
+                        <div data-testid="ticket-chat-heading" className="shrink-0 mx-6 mt-4 mb-3 bg-primary/5 p-4 rounded-3xl border border-primary/10">
                             <div className="flex justify-between items-center mb-1">
                                 <span className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full ${
                                     selectedTicket.status === 'Resolved' ? 'bg-green-500/10 text-green-600' : 
@@ -206,7 +215,7 @@ const SupportTicketsPage = () => {
                             <h2 className="text-xl font-black tracking-tight leading-tight">{selectedTicket.subject}</h2>
                         </div>
 
-                        <div className="space-y-4 mb-24">
+                        <div ref={messagesRef} data-testid="ticket-chat-messages" className="flex-1 min-h-0 overflow-y-auto px-6 space-y-4 pb-4">
                             {selectedTicket.messages.map((msg, i) => (
                                 <div key={i} className={`flex ${msg.senderRole === 'Customer' ? 'justify-end' : 'justify-start'}`}>
                                     <div className={`max-w-[85%] p-4 rounded-3xl ${
@@ -221,11 +230,10 @@ const SupportTicketsPage = () => {
                                     </div>
                                 </div>
                             ))}
-                            <div ref={chatEndRef} />
                         </div>
 
-                        <div className="fixed bottom-0 left-0 right-0 p-6 bg-white border-t border-slate-100 z-50">
-                            <div className="max-w-2xl mx-auto flex gap-3">
+                        <div data-testid="ticket-chat-input" className="shrink-0 px-6 py-3 bg-white border-t border-slate-100">
+                            <div className="flex gap-3">
                                 <input 
                                     className="flex-grow bg-slate-50 border-none rounded-2xl px-5 py-4 text-sm font-bold focus:ring-2 focus:ring-primary/20 transition-all outline-none"
                                     placeholder="Type your message..."
@@ -284,17 +292,13 @@ const SupportTicketsPage = () => {
                                             </p>
                                         </div>
                                         <div className="flex flex-col gap-2">
-                                            {ticket.status !== 'Resolved' && (
+                                            {!['Resolved', 'Closed'].includes(ticket.status) && (
                                                 <button 
+                                                    aria-label="Edit heading"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         setEditingTicket(ticket);
-                                                        setNewTicket({
-                                                            subject: ticket.subject,
-                                                            category: ticket.category,
-                                                            description: ticket.description
-                                                        });
-                                                        setShowCreateModal(true);
+                                                        setEditHeading(ticket.subject || '');
                                                     }}
                                                     className="w-8 h-8 bg-slate-100 text-slate-400 rounded-lg flex items-center justify-center hover:bg-slate-900 hover:text-white transition-all"
                                                 >
@@ -327,61 +331,54 @@ const SupportTicketsPage = () => {
                 )}
             </main>
 
-            {/* Create Ticket Modal */}
+            {/* New request: the one shared form */}
+            <SupportTicketModal
+                open={showCreateModal}
+                onClose={() => { setShowCreateModal(false); setCreateInitial(null); }}
+                onCreated={handleCreated}
+                initial={createInitial}
+                userId={userId}
+                role={['Vendor', 'Supplier'].includes(userRole) ? userRole : 'Customer'}
+                senderName={userData.name || userData.displayName}
+                senderPhone={userData.phone}
+            />
+
+            {/* Edit: only the heading can change */}
             <AnimatePresence>
-                {showCreateModal && (
+                {editingTicket && (
                     <motion.div 
                         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                         className="fixed inset-0 z-[100] bg-slate-900/40 backdrop-blur-sm flex items-end md:items-center justify-center p-6"
                     >
                         <motion.div 
+                            role="dialog" aria-label="Edit Heading"
                             initial={{ y: 50 }} animate={{ y: 0 }} exit={{ y: 50 }}
                             className="bg-white w-full max-w-md rounded-[3rem] p-8 shadow-2xl"
                         >
-                            <h3 className="text-2xl font-black tracking-tighter mb-6 uppercase">
-                                {editingTicket ? 'Edit Concern' : 'Raise Concern'}
-                            </h3>
+                            <h3 className="text-2xl font-black tracking-tighter mb-6 uppercase">Edit Heading</h3>
                             <div className="space-y-5">
                                 <div>
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-on-surface-variant mb-2 ml-1">Issue Subject</label>
+                                    <label htmlFor="edit-heading" className="block text-[9px] font-black uppercase tracking-widest text-on-surface-variant mb-2 ml-1">Issue Heading</label>
                                     <input 
+                                        id="edit-heading"
+                                        maxLength={150}
                                         className="w-full bg-slate-50 border-none rounded-2xl px-5 py-4 text-sm font-bold focus:ring-2 focus:ring-primary/20 outline-none"
                                         placeholder="e.g. Payment not success"
-                                        value={newTicket.subject}
-                                        onChange={(e) => setNewTicket({...newTicket, subject: e.target.value})}
+                                        value={editHeading}
+                                        onChange={(e) => setEditHeading(e.target.value)}
                                     />
                                 </div>
-                                <div>
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-on-surface-variant mb-2 ml-1">Category</label>
-                                    <input 
-                                        className="w-full bg-slate-50 border-none rounded-2xl px-5 py-4 text-sm font-bold focus:ring-2 focus:ring-primary/20 outline-none"
-                                        placeholder="e.g. Broken Button, Delay, etc."
-                                        value={newTicket.category}
-                                        onChange={(e) => setNewTicket({...newTicket, category: e.target.value})}
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-[9px] font-black uppercase tracking-widest text-on-surface-variant mb-2 ml-1">Detailed Description</label>
-                                    <textarea 
-                                        rows={4}
-                                        className="w-full bg-slate-50 border-none rounded-2xl px-5 py-4 text-sm font-bold focus:ring-2 focus:ring-primary/20 outline-none resize-none"
-                                        placeholder="Explain your problem in detail..."
-                                        value={newTicket.description}
-                                        onChange={(e) => setNewTicket({...newTicket, description: e.target.value})}
-                                    />
-                                </div>
+                                <p className="text-[11px] font-bold text-on-surface-variant opacity-60 ml-1">
+                                    Only the heading can be changed. Your message has already been sent to support.
+                                </p>
                                 <div className="flex gap-4 pt-4">
-                                    <button onClick={() => {
-                                        setShowCreateModal(false);
-                                        setEditingTicket(null);
-                                        setNewTicket({ subject: '', category: 'Others', description: '' });
-                                    }} className="flex-1 py-4 font-black text-[10px] uppercase tracking-widest text-on-surface-variant">Cancel</button>
+                                    <button onClick={closeEditModal} className="flex-1 py-4 font-black text-[10px] uppercase tracking-widest text-on-surface-variant">Cancel</button>
                                     <button 
-                                        onClick={handleCreateTicket}
-                                        disabled={isSending || !newTicket.subject || !newTicket.description}
-                                        className="flex-1 bg-primary text-on-primary py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-primary/20 active:scale-95 transition-all"
+                                        onClick={handleSaveHeading}
+                                        disabled={!canSaveHeading}
+                                        className="flex-1 bg-primary text-on-primary py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-primary/20 active:scale-95 transition-all disabled:opacity-50"
                                     >
-                                        {editingTicket ? 'Update Ticket' : 'Submit Ticket'}
+                                        Update Heading
                                     </button>
                                 </div>
                             </div>

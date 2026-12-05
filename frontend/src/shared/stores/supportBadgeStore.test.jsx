@@ -127,3 +127,27 @@ describe('useSupportBadges', () => {
     expect(socket.handlers.push_notification?.size || 0).toBe(0);
   });
 });
+
+describe('splitSupportTickets: order replies and Help & FAQ replies are counted apart', () => {
+  it('separates tickets tied to an order from those that are not', async () => {
+    const { splitSupportTickets } = await import('./supportBadgeStore');
+    const { orderTickets, generalTickets } = splitSupportTickets([t('a', 'o1'), t('b', null), t('c', undefined), t('d', 'o2')]);
+    expect(orderTickets.map((x) => x.ticketId)).toEqual(['a', 'd']);
+    expect(generalTickets.map((x) => x.ticketId)).toEqual(['b', 'c']);
+    expect(splitSupportTickets(undefined)).toEqual({ orderTickets: [], generalTickets: [] });
+  });
+
+  it('the hook reports orderTotal and generalTotal separately (total is both)', async () => {
+    getMyAwaiting.mockResolvedValue({ tickets: [t('a', 'o1'), t('b', null), t('c', null)] });
+    useSupportBadgeStore.getState().reset();
+    const { result } = renderHook(() => useSupportBadges(true));
+    await waitFor(() => expect(result.current.total).toBe(3));
+    expect(result.current.orderTotal).toBe(1);
+    expect(result.current.generalTotal).toBe(2);
+  });
+
+  it('when disabled everything is zero', () => {
+    const { result } = renderHook(() => useSupportBadges(false));
+    expect(result.current).toMatchObject({ total: 0, orderTotal: 0, generalTotal: 0 });
+  });
+});
