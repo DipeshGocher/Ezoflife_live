@@ -7,6 +7,15 @@ import io from "socket.io-client";
 import toast from "react-hot-toast";
 import useSupportBadgeStore from "../../../shared/stores/supportBadgeStore";
 
+/** The vendor has read the chat: tell the server, then refresh the red bubbles. */
+const settleSupportBubble = async (ticketId) => {
+  if (!ticketId) return;
+  try {
+    await ticketApi.markSeen(ticketId);
+    useSupportBadgeStore.getState().refresh();
+  } catch { /* the bubble just stays until the next refresh */ }
+};
+
 const ISSUE_CATEGORIES = [
   {
     label: "Missing / Damaged Articles",
@@ -78,6 +87,8 @@ export default function VendorOrderChatPage() {
         );
         if (isMounted && existingTicket && existingTicket._id) {
           setTicket(existingTicket);
+          // Opening the chat is reading the reply: the red bubble goes (until support replies again).
+          settleSupportBubble(existingTicket._id);
           if (existingTicket.category) {
             setSelectedCategory(existingTicket.category);
           }
@@ -113,6 +124,8 @@ export default function VendorOrderChatPage() {
             ...prev,
             messages: [...(prev?.messages || []), data.message],
           }));
+          // A reply that arrives while the chat is open is read at once, so no bubble is left behind.
+          if (data.message?.senderRole && data.message.senderRole !== "Vendor") settleSupportBubble(ticket._id);
         }
       });
 

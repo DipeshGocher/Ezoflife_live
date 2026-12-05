@@ -26,6 +26,16 @@ const GlobalToast = () => {
             // 1. Check if ID is different from what we last showed
             const isNewId = latest.id !== lastShownId;
             
+            // A support reply already has its own pop-up that opens the reply when tapped (see showSupportToast).
+            // It stays in the bell, but must not be announced a second time here.
+            if (latest.type === 'support_reply') {
+                if (isNewId) {
+                    setLastShownId(latest.id);
+                    safeStorage.setItem('last_processed_toast_id', latest.id);
+                }
+                return;
+            }
+
             // 2. Freshness Check (STRICT)
             // If rawDate is missing or ancient, it's likely a bulk DB fetch on refresh.
             if (!latest.rawDate) {

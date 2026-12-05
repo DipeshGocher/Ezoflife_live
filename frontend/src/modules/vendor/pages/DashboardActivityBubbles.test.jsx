@@ -90,7 +90,7 @@ describe('Available: a bubble for each new order, gone once it is accepted or re
     expect(activityBubble('Completed')).toBeNull();
   });
 
-  it('accepting an order takes its bubble away (and it appears under In Progress)', async () => {
+  it('accepting an order takes its bubble away (it moves to In Progress WITHOUT a new bubble)', async () => {
     api.getPoolOrders.mockResolvedValueOnce([pool('n1'), pool('n2')]).mockResolvedValue([pool('n2')]);
     api.getVendorOrders.mockResolvedValueOnce([]).mockResolvedValue([mk('n1', 'PICKUP_ASSIGNED')]);
     api.vendorAcceptOrder.mockResolvedValue({});
@@ -99,7 +99,8 @@ describe('Available: a bubble for each new order, gone once it is accepted or re
     fireEvent.click(screen.getAllByRole('button', { name: /accept/i })[0]);
     await waitFor(() => expect(api.vendorAcceptOrder).toHaveBeenCalled());
     await waitFor(() => expect(activityBubble('Available')).toBe('1'));
-    await waitFor(() => expect(activityBubble('In Progress')).toBe('1'));
+    await waitFor(() => expect(tab('In Progress').textContent).toMatch(/1/));
+    expect(activityBubble('In Progress')).toBeNull();
   });
 
   it('no orders, no bubble', async () => {
@@ -109,88 +110,60 @@ describe('Available: a bubble for each new order, gone once it is accepted or re
   });
 });
 
-describe('In Progress: the count of orders not opened yet; opening one clears its bubble', () => {
-  const three = () => [mk('p1', 'PROCESSING', 'P1'), mk('p2', 'READY_FOR_DISPATCH', 'P2'), mk('p3', 'IN_TRANSIT', 'P3')];
-
-  it('shows 3 for three unopened orders, with a bubble on each order', async () => {
-    api.getVendorOrders.mockResolvedValue(three());
+describe('Bubbles are only for a new order or a support reply: no black dots for orders already accepted or finished', () => {
+  it('In Progress orders (even ones never opened on this device) carry no black dot, neither on the tab nor on View order', async () => {
+    api.getVendorOrders.mockResolvedValue([mk('p1', 'PROCESSING', 'P1'), mk('p2', 'READY_FOR_DISPATCH', 'P2'), mk('p3', 'IN_TRANSIT', 'P3')]);
     mount('In Progress');
-    await waitFor(() => expect(activityBubble('In Progress')).toBe('3'));
-    const viewButtons = screen.getAllByRole('button', { name: /view order/i });
-    expect(viewButtons).toHaveLength(3);
-    viewButtons.forEach((b) => expect(within(b).getByTestId('notification-bubble').getAttribute('data-tone')).toBe('activity'));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /view order/i })).toHaveLength(3));
+    expect(activityBubble('In Progress')).toBeNull();
+    screen.getAllByRole('button', { name: /view order/i }).forEach((b) => expect(within(b).queryByTestId('notification-bubble')).toBeNull());
+    expect(screen.queryAllByTestId('notification-bubble').filter((b) => b.getAttribute('data-tone') === 'activity')).toHaveLength(0);
   });
 
-  it('View order opens it, counts the tab down to 2, and the bubble is gone when the vendor comes back', async () => {
-    api.getVendorOrders.mockResolvedValue(three());
-    const first = mount('In Progress');
-    await waitFor(() => expect(activityBubble('In Progress')).toBe('3'));
-    fireEvent.click(screen.getAllByRole('button', { name: /view order/i })[0]);
-    expect(await screen.findByText('order details page')).toBeTruthy();
-    first.unmount();
-
-    mount('In Progress');
-    await waitFor(() => expect(activityBubble('In Progress')).toBe('2'));
-    const viewButtons = screen.getAllByRole('button', { name: /view order/i });
-    expect(viewButtons.filter((b) => within(b).queryByTestId('notification-bubble'))).toHaveLength(2);
-  });
-
-  it('looking at the tab does not clear it: only opening the orders does', async () => {
-    api.getVendorOrders.mockResolvedValue(three());
-    mount('In Progress');
-    await waitFor(() => expect(activityBubble('In Progress')).toBe('3'));
-    fireEvent.click(tab('Completed'));
-    fireEvent.click(tab('In Progress'));
-    expect(activityBubble('In Progress')).toBe('3');
-  });
-
-  it('a newly accepted order adds to the count', async () => {
-    api.getVendorOrders.mockResolvedValueOnce(three());
-    const first = mount('In Progress');
-    await waitFor(() => expect(activityBubble('In Progress')).toBe('3'));
-    for (const button of screen.getAllByRole('button', { name: /view order/i })) { fireEvent.click(button); first.unmount(); break; }
-    api.getVendorOrders.mockResolvedValue([...three(), mk('p4', 'PROCESSING', 'P4')]);
-    mount('In Progress');
-    await waitFor(() => expect(activityBubble('In Progress')).toBe('3'));
-  });
-
-  it('is separate from the red support bubble, which keeps its own rule', async () => {
-    api.getVendorOrders.mockResolvedValue([mk('p1', 'PROCESSING', 'P1')]);
-    api.getMyAwaiting.mockResolvedValue({ total: 1, tickets: [{ ticketId: 't1', orderId: 'p1' }] });
-    mount('In Progress');
-    await waitFor(() => expect(supportBubble('In Progress')).toBe('1'));
-    expect(activityBubble('In Progress')).toBe('1');
-    fireEvent.click(screen.getAllByRole('button', { name: /view order/i })[0]);
-    await screen.findByText('order details page');
-    // opening the order settles the "new" bubble, but support is still waiting on the vendor
-    expect(useSupportBadgeStore.getState().tickets).toHaveLength(1);
-  });
-});
-
-describe('Completed: a bubble when an order finishes, gone as soon as the section is tapped', () => {
-  it('orders that were already finished do not make a bubble the first time', async () => {
-    api.getVendorOrders.mockResolvedValue([mk('d1', 'DELIVERED'), mk('d2', 'DELIVERED')]);
-    mount();
-    await waitFor(() => expect(api.getVendorOrders).toHaveBeenCalled());
-    await waitFor(() => expect(tab('Completed').textContent).toMatch(/2/));
-    expect(activityBubble('Completed')).toBeNull();
-  });
-
-  it('an order that completes later raises the bubble; tapping Completed clears it and it stays cleared', async () => {
+  it('Completed: an order that just finished does not raise a bubble either', async () => {
     api.getVendorOrders.mockResolvedValueOnce([mk('d1', 'DELIVERED')]);
     const first = mount();
     await waitFor(() => expect(tab('Completed').textContent).toMatch(/1/));
     first.unmount();
-
     api.getVendorOrders.mockResolvedValue([mk('d1', 'DELIVERED'), mk('d2', 'DELIVERED')]);
-    const second = mount();
-    await waitFor(() => expect(activityBubble('Completed')).toBe('1'));
-    fireEvent.click(tab('Completed'));
-    await waitFor(() => expect(activityBubble('Completed')).toBeNull());
-    second.unmount();
-
     mount();
     await waitFor(() => expect(tab('Completed').textContent).toMatch(/2/));
     expect(activityBubble('Completed')).toBeNull();
+  });
+
+  it('a support reply is still shown (red) on the tab and on that order, separate from the black new-order dot', async () => {
+    api.getVendorOrders.mockResolvedValue([mk('p1', 'PROCESSING', 'P1'), mk('p2', 'PROCESSING', 'P2')]);
+    api.getMyAwaiting.mockResolvedValue({ total: 1, tickets: [{ ticketId: 't1', orderId: 'p1' }] });
+    mount('In Progress');
+    await waitFor(() => expect(supportBubble('In Progress')).toBe('1'));
+    expect(activityBubble('In Progress')).toBeNull();
+  });
+});
+
+describe('A tab bubble sits inside its own tab (never on the corner, where it looks like the neighbour\'s)', () => {
+  it('the red support bubble of In Progress is in that tab, not in Available', async () => {
+    api.getVendorOrders.mockResolvedValue([mk('p1', 'PROCESSING', 'P1'), mk('p2', 'PROCESSING', 'P2')]);
+    api.getMyAwaiting.mockResolvedValue({ total: 1, tickets: [{ ticketId: 't1', orderId: 'p1' }] });
+    mount();
+    await waitFor(() => expect(supportBubble('In Progress')).toBe('1'));
+    expect(within(tab('Available')).queryAllByTestId('notification-bubble')).toHaveLength(0);
+    const bubble = within(tab('In Progress')).getAllByTestId('notification-bubble').find((b) => b.getAttribute('data-tone') === 'support');
+    expect(bubble.className).not.toMatch(/\babsolute\b/); // in the flow of the tab, not floating on a corner
+  });
+
+  it('Available with no orders shows nothing at all, even when another tab has a reply', async () => {
+    api.getVendorOrders.mockResolvedValue([mk('p1', 'PROCESSING', 'P1')]);
+    api.getMyAwaiting.mockResolvedValue({ total: 1, tickets: [{ ticketId: 't1', orderId: 'p1' }] });
+    mount();
+    await waitFor(() => expect(supportBubble('In Progress')).toBe('1'));
+    expect(within(tab('Available')).queryAllByTestId('notification-bubble')).toHaveLength(0);
+  });
+
+  it('the black new-order dot is inside Available too', async () => {
+    api.getPoolOrders.mockResolvedValue([pool('n1')]);
+    mount();
+    await waitFor(() => expect(activityBubble('Available')).toBe('1'));
+    const dot = within(tab('Available')).getAllByTestId('notification-bubble').find((b) => b.getAttribute('data-tone') === 'activity');
+    expect(dot.className).not.toMatch(/\babsolute\b/);
   });
 });

@@ -6,6 +6,7 @@ import { getEventPublisher } from '../socket.js';
 import axios from 'axios';
 import { sendError, httpStatusForError } from '../utils/errorResponse.js';
 import { resolveActorId } from '../middleware/authMiddleware.js';
+import { normalizeUnit, parseRate } from '../utils/supplyUnit.js';
 import { razorpayApiBaseUrl } from '../utils/razorpayClient.js';
 
 export const verifyGst = async (req, res) => {
@@ -345,7 +346,16 @@ export const selectProducts = async (req, res) => {
             return res.status(400).json({ message: 'Product selection is not allowed at this stage' });
         }
 
-        application.selectedProducts = products || [];
+        // Every product's wholesale rate must say what it is for (per Kg, per Litre...).
+        const chosen = [];
+        for (const product of Array.isArray(products) ? products : []) {
+            const unit = normalizeUnit(product?.unit, { required: true });
+            if (!unit.ok) return res.status(400).json({ message: `${product?.productName || 'A product'}: ${unit.message}` });
+            const rate = parseRate(product.wholesaleRate);
+            if (rate === null) return res.status(400).json({ message: `${product?.productName || 'A product'}: enter the wholesale rate as a number, zero or more.` });
+            chosen.push({ ...product, unit: unit.unit, wholesaleRate: rate });
+        }
+        application.selectedProducts = chosen;
         application.onboardingStage = 'Final_Approval_Pending';
         await application.save();
 
@@ -495,6 +505,7 @@ export const finalApproveApplication = async (req, res) => {
                             materialName: templateItem.materialName,
                             quantity: templateItem.quantity || '-',
                             wholesaleRate: selectedItem.wholesaleRate || 0,
+                            unit: selectedItem.unit || templateItem.unit || '',
                             bulkDiscount: selectedItem.bulkDiscount || 0,
                             bulkThreshold: selectedItem.bulkThreshold || 0,
                             isActive: 'y',

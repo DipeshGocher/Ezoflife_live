@@ -15,7 +15,7 @@ describe('resolveProductTaxonomy', () => {
       selectedCategoryOption: 'Chemicals', selectedSubCategoryOption: 'Detergents',
     });
     expect(r).toEqual({ product: 'Caustic Flakes', category: 'Chemicals', subCategory: 'Detergents' });
-    expect(missingProductFields(r, 100)).toEqual([]);
+    expect(missingProductFields(r, 100, 'Kg')).toEqual([]);
   });
 
   it('custom product + custom category + custom sub-category', () => {
@@ -58,14 +58,16 @@ describe('resolveProductTaxonomy', () => {
 
   it('whitespace-only custom names count as missing', () => {
     const r = resolveProductTaxonomy({ ...base, selectedProductOption: 'Other', customProductName: '   ', selectedCategoryOption: 'C', selectedSubCategoryOption: 'S' });
-    expect(missingProductFields(r, 10)).toEqual(['Product name']);
+    expect(missingProductFields(r, 10, 'Kg')).toEqual(['Product name']);
   });
 });
 
 describe('missingProductFields', () => {
   it('names exactly what is missing', () => {
-    expect(missingProductFields({ product: '', category: '', subCategory: '' }, 0)).toEqual(['Product name', 'Category', 'Sub category', 'Wholesale rate']);
-    expect(missingProductFields({ product: 'a', category: 'b', subCategory: 'c' }, '0')).toEqual(['Wholesale rate']);
-    expect(missingProductFields({ product: 'a', category: 'b', subCategory: 'c' }, '250')).toEqual([]);
+    expect(missingProductFields({ product: '', category: '', subCategory: '' }, 0, '')).toEqual(['Product name', 'Category', 'Sub category', 'Wholesale rate', 'Unit (what the rate is per)']);
+    expect(missingProductFields({ product: 'a', category: 'b', subCategory: 'c' }, '0', 'Kg')).toEqual(['Wholesale rate']);
+    expect(missingProductFields({ product: 'a', category: 'b', subCategory: 'c' }, '5', '  ')).toEqual(['Unit (what the rate is per)']);
+    expect(missingProductFields({ product: 'a', category: 'b', subCategory: 'c' }, '5')).toEqual(['Unit (what the rate is per)']);
+    expect(missingProductFields({ product: 'a', category: 'b', subCategory: 'c' }, '250', 'Box')).toEqual([]);
   });
 });

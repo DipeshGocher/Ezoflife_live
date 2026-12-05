@@ -41,6 +41,14 @@ const vendorMasterSupplySchema = new mongoose.Schema({
         required: true,
         default: 0
     },
+    // What the wholesale rate is for: "Kg", "Gram", "Litre", "ml" or the supplier's own word ("Piece", "Box"...).
+    // Empty on products added before units existed; they are shown as "unit".
+    unit: {
+        type: String,
+        trim: true,
+        maxlength: 20,
+        default: ''
+    },
     // Supplier-private unit cost used for profit analytics. Never exposed in the
     // vendor live catalog.
     costPrice: {

@@ -12,10 +12,14 @@ import { orderApi, authApi } from '../../../lib/api';
 import useNotificationStore from '../../../shared/stores/notificationStore';
 import useVendorOrderStore from '../../../shared/stores/vendorOrderStore';
 import toast from 'react-hot-toast';
+import { isSupportEvent, showSupportToast, supportPath } from '../../../shared/utils/supportLinks';
 
 const UserLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  // Always the latest navigate, without re-subscribing the socket handlers every time the route changes.
+  const navigateRef = React.useRef(navigate);
+  useEffect(() => { navigateRef.current = navigate; });
   const currentPath = location.pathname.replace(/\/$/, '') || '/user';
   
   const [userRole, setUserRole] = useState(() => {
@@ -142,19 +146,26 @@ const UserLayout = () => {
         const handlePushNotification = (data) => {
             console.log('🔔 [NOTIFICATION_RECEIVED] Incoming data:', data);
             
+            const isSupport = isSupportEvent(data);
             if (addNotification) {
-                addNotification('order_update', data.title, data.body, userRole);
+                // A support reply is saved as a tappable notification (it opens the reply) straight away, not only after a reload.
+                if (isSupport) addNotification('support_reply', data.title, data.body, userRole, { payload: { ticketId: data.ticketId, orderId: data.orderId || null } });
+                else addNotification('order_update', data.title, data.body, userRole);
             }
 
             try {
                 if (Notification.permission === 'granted') {
-                    new Notification(data.title, { body: data.body });
+                    const system = new Notification(data.title, { body: data.body });
+                    // Tapping the phone / desktop notification opens the reply too.
+                    if (isSupport) system.onclick = () => { try { window.focus(); } catch { /* ignore */ } navigateRef.current(supportPath(data, userRole)); system.close?.(); };
                 }
             } catch (err) {
                 console.error('❌ [NOTIFICATION_ERROR]', err);
             }
             
-            toast.success(`${data.title}: ${data.body}`, { icon: '🔔', duration: 5000 });
+            // A support reply can be tapped to open it (the order chat, or My Support Requests for a Help & FAQ request).
+            if (isSupport) showSupportToast(toast, (to) => navigateRef.current(to), data, userRole);
+            else toast.success(`${data.title}: ${data.body}`, { icon: '🔔', duration: 5000 });
         };
 
         socket.on('push_notification', handlePushNotification);

@@ -302,6 +302,12 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, isMobileOpen, set
                 return sidebarCounts.supplierProducts || 0;
             case 'Support Tickets':
                 return sidebarCounts.supportTickets || 0;
+            case 'Customer Issues':
+                return sidebarCounts.supportCustomerTickets || 0;
+            case 'Vendor Issues':
+                return sidebarCounts.supportVendorTickets || 0;
+            case 'Supplier Issue':
+                return sidebarCounts.supportSupplierTickets || 0;
             case 'Missing Item Dispute':
                 return sidebarCounts.disputes || 0;
             default:

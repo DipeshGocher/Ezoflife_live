@@ -6,12 +6,17 @@ import VendorHeader from '../components/VendorHeader';
 import VendorBottomNav from '../components/VendorBottomNav';
 import socket, { subscribeSocketRooms } from '../../../lib/socket';
 import { orderApi } from '../../../lib/api';
+import toast from 'react-hot-toast';
+import { isSupportEvent, showSupportToast } from '../../../shared/utils/supportLinks';
 import useNotificationStore from '../../../shared/stores/notificationStore';
 import useVendorOrderStore from '../../../shared/stores/vendorOrderStore';
 
 const VendorLayout = () => {
     const location = useLocation();
     const navigate = useNavigate();
+    // Always the latest navigate, without re-subscribing the socket handlers every time the route changes.
+    const navigateRef = React.useRef(navigate);
+    useEffect(() => { navigateRef.current = navigate; });
     const currentPath = location.pathname;
 
     const { incomingRequest, setIncomingRequest, clearIncomingRequest } = useVendorOrderStore();
@@ -80,13 +85,23 @@ const VendorLayout = () => {
 
         const unsubscribeRooms = subscribeSocketRooms(socket, ['vendors_pool', `user_${vendorId}`]);
 
+        // Support replied: a pop-up the vendor can tap to open the reply (the order chat, or My Support Requests).
+        const handleSupportPush = (data) => {
+            if (!isSupportEvent(data)) return;
+            // Also keep it in the bell, tappable straight away (not only after a reload).
+            addNotification('support_reply', data.title, data.body, 'vendor', { payload: { ticketId: data.ticketId, orderId: data.orderId || null } });
+            showSupportToast(toast, (to) => navigateRef.current(to), data, 'vendor');
+        };
+
         socket.on('new_order_available', handleNewOrder);
         socket.on('new_notification', handleNewNotification);
+        socket.on('push_notification', handleSupportPush);
 
         return () => {
             unsubscribeRooms();
             socket.off('new_order_available', handleNewOrder);
             socket.off('new_notification', handleNewNotification);
+            socket.off('push_notification', handleSupportPush);
         };
     }, [vendorId, addNotification, setIncomingRequest]);
 

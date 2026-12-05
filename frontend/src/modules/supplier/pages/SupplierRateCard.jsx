@@ -23,7 +23,7 @@ const SupplierRateCard = () => {
                 setRates(list.map(s => ({
                     id: s._id,
                     name: s.materialName,
-                    unit: s.quantity || 'unit',
+                    unit: s.unit || 'unit',
                     baseRate: Number(s.wholesaleRate) || 0,
                     inStock: s.isActive !== 'n'
                 })));

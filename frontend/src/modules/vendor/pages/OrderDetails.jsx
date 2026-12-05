@@ -4,7 +4,6 @@ import { useNavigate, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { orderApi, logisticsApi } from "../../../lib/api";
 import { getOrderWeight } from "../../../lib/orderWeight";
-import { markProgressOrderSeen } from "../utils/orderActivity";
 
 const WEIGHABLE_STATUSES = ["RECEIVED_BY_VENDOR", "PROCESSING", "READY_FOR_DISPATCH"];
 
@@ -134,13 +133,6 @@ const OrderDetails = () => {
   const navigate = useNavigate();
   const { id: order_Id } = useParams();
 
-  // Opening an order settles its "new" bubble on the vendor home page, however it was reached (a link, a notification...).
-  useEffect(() => {
-    try {
-      const me = JSON.parse(localStorage.getItem("vendorData") || localStorage.getItem("user") || localStorage.getItem("userData") || "{}");
-      markProgressOrderSeen(me._id || me.id || me.user?._id || me.user?.id, order_Id);
-    } catch { /* the bubble just stays until opened from the list */ }
-  }, [order_Id]);
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
 

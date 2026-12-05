@@ -29,6 +29,16 @@ const useSupportBadgeStore = create((set) => ({
 export const orderIdSetFrom = (tickets) =>
     new Set((tickets || []).map((t) => t.orderId).filter(Boolean).map(String));
 
+/**
+ * Split the waiting tickets: those tied to an order (shown on that order) and those raised from Help & FAQ
+ * (no order; shown on Help & FAQ / My Support Requests). The Orders tab must only count the first kind, or it
+ * lights up for a reply that is not on any order.
+ */
+export const splitSupportTickets = (tickets) => {
+    const list = Array.isArray(tickets) ? tickets : [];
+    return { orderTickets: list.filter((t) => t.orderId), generalTickets: list.filter((t) => !t.orderId) };
+};
+
 /** How many of the given orders carry a bubble. */
 export const countBubbles = (orders, orderIdSet) =>
     (orders || []).filter((o) => orderIdSet.has(String(o?._id || o?.id))).length;
@@ -62,9 +72,10 @@ export const useSupportBadges = (enabled = true) => {
     }, [refresh, enabled]);
 
     const orderIds = useMemo(() => orderIdSetFrom(tickets), [tickets]);
+    const { orderTickets, generalTickets } = useMemo(() => splitSupportTickets(tickets), [tickets]);
     return enabled
-        ? { tickets, total: tickets.length, orderIds, refresh }
-        : { tickets: [], total: 0, orderIds: new Set(), refresh };
+        ? { tickets, total: tickets.length, orderTotal: orderTickets.length, generalTotal: generalTickets.length, orderIds, refresh }
+        : { tickets: [], total: 0, orderTotal: 0, generalTotal: 0, orderIds: new Set(), refresh };
 };
 
 export default useSupportBadgeStore;

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import useNotificationStore from '../../../shared/stores/notificationStore';
+import { supportPath } from '../../../shared/utils/supportLinks';
 
 const copyPromoCode = async (code) => {
   try {
@@ -95,7 +96,15 @@ const NotificationsPage = () => {
                 initial="hidden"
                 animate="visible"
                 exit={{ opacity: 0, scale: 0.95 }}
-                onClick={() => markAsRead(notif.id)}
+                onClick={() => {
+                  markAsRead(notif.id);
+                  // A support reply opens the conversation it is about.
+                  if (notif.type === 'support_reply') {
+                    const role = (JSON.parse(localStorage.getItem('user') || '{}').role || 'customer').toLowerCase();
+                    navigate(supportPath(notif.payload, role));
+                  }
+                }}
+                data-testid={notif.type === 'support_reply' ? 'support-notification' : undefined}
                 className={`p-6 rounded-[2.5rem] flex items-start gap-5 border transition-all cursor-pointer ${
                   !notif.read ? 'bg-white border-primary/20 shadow-xl shadow-primary/5' : 'bg-slate-50 border-slate-100 opacity-60'
                 }`}
@@ -104,7 +113,8 @@ const NotificationsPage = () => {
                   !notif.read ? 'bg-primary/10 text-primary' : 'bg-slate-200 text-slate-400'
                 }`}>
                   <span className="material-symbols-outlined text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-                    {notif.type.includes('order') ? 'local_shipping' : 
+                    {notif.type === 'support_reply' ? 'support_agent' :
+                     notif.type.includes('order') ? 'local_shipping' : 
                      notif.type.includes('payment') ? 'payments' : 
                      'notifications_active'}
                   </span>

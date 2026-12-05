@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import useNotificationStore from '../../../shared/stores/notificationStore';
 import SupplierOrderDetailsModal from '../components/SupplierOrderDetailsModal';
 import RejectOrderDialog from '../components/RejectOrderDialog';
+import { RejectedBadge, RejectionNote } from '../components/RejectionNote';
 
 const SupplierDashboard = () => {
     const navigate = useNavigate();
@@ -99,7 +100,7 @@ const SupplierDashboard = () => {
     // The supplier refuses an order. The reason is required and is shown to the vendor.
     const handleReject = async (reason) => {
         await b2bOrderApi.reject(rejectTarget._id, reason);
-        toast.success('Order rejected. The vendor has been told.');
+        toast.success('Order rejected. The vendor has been told. You can see it in the Completed tab.');
         setRejectTarget(null);
         setShowModal(false);
         fetchOrders();
@@ -709,6 +710,7 @@ const SupplierDashboard = () => {
                         >
                             <div className="space-y-3">
                                 {orders.filter(o => ['Delivered', 'DELIVERED', 'Settled', 'SETTLED', 'Cancelled', 'CANCELLED', 'REJECTED'].includes(o.status)).slice(0, 50).map((order) => {
+                                    const rejected = String(order.status || '').toUpperCase() === 'REJECTED';
                                     return (
                                         <motion.div 
                                             key={order._id}
@@ -723,6 +725,7 @@ const SupplierDashboard = () => {
                                                 <span className="bg-slate-900 text-white px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest">
                                                     #{order.b2bOrderId}
                                                 </span>
+                                                {rejected && <span className="ml-2"><RejectedBadge /></span>}
                                             </div>
 
                                             {/* Date & Time Received */}
@@ -734,6 +737,8 @@ const SupplierDashboard = () => {
                                                 </span>
                                             </div>
 
+                                            {rejected ? <RejectionNote order={order} /> : (
+                                            <>
                                             {/* Time for Delivery */}
                                             <div className="flex items-center justify-between mt-1">
                                                 <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Time for Delivery</span>
@@ -748,6 +753,8 @@ const SupplierDashboard = () => {
                                                     })()}
                                                 </span>
                                             </div>
+                                            </>
+                                            )}
 
                                             {/* Total Amount */}
                                             <div className="flex items-center justify-end mt-1">
@@ -758,6 +765,7 @@ const SupplierDashboard = () => {
 
                                             {/* Actions for Completed Tab */}
                                             <div className="flex flex-col gap-1.5 mt-2 pt-2 border-t border-slate-100">
+                                                {!rejected && (
                                                 <button 
                                                     onClick={async (e) => {
                                                         e.stopPropagation();
@@ -768,6 +776,7 @@ const SupplierDashboard = () => {
                                                     <span className="material-symbols-outlined text-[14px]">download</span>
                                                     Download Invoice
                                                 </button>
+                                                )}
                                                 
                                                 <button 
                                                     onClick={(e) => {

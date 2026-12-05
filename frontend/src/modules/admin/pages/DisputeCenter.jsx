@@ -27,6 +27,12 @@ export default function DisputeCenter() {
     socketRef.current = createAuthenticatedSocket();
     const unsubscribeRooms = subscribeSocketRooms(socketRef.current, ['admins_pool']);
 
+    socketRef.current.on('ticket_updated', ({ ticketId, subject } = {}) => {
+      if (!ticketId || typeof subject !== 'string') return;
+      setTickets(prev => prev.map(t => (t._id === ticketId ? { ...t, subject } : t)));
+      setSelectedTicket(prev => (prev && prev._id === ticketId ? { ...prev, subject } : prev));
+    });
+
     socketRef.current.on('new_ticket', (data) => {
       // Refresh list if it's a dispute category
       fetchTickets();

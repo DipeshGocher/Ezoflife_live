@@ -48,7 +48,8 @@ const notifyRequester = async (ticket, title, message) => {
             orderId: ticket.order || undefined,
             payload: { ticketId: String(ticket._id), orderId: ticket.order ? String(ticket.order) : null, status: ticket.status }
         });
-        await emit(`user_${recipient}`, 'push_notification', { title, body: String(message || '').slice(0, 200) });
+        // ticketId / orderId let the app open the right conversation when the person taps the pop-up.
+        await emit(`user_${recipient}`, 'push_notification', { title, body: String(message || '').slice(0, 200), kind: 'support', ticketId: String(ticket._id), orderId: ticket.order ? String(ticket.order) : null });
         await emit(`user_${recipient}`, 'support_update', { ticketId: String(ticket._id), orderId: ticket.order ? String(ticket.order) : null, awaiting: ticket.awaiting, status: ticket.status });
     } catch (error) { console.error('Support requester notification failed:', error.message); }
 };
@@ -117,8 +118,8 @@ export const getMyAwaiting = async (req, res) => {
         const actor = supportActor(req);
         const userType = ['Vendor', 'Supplier'].includes(actor.role) ? actor.role : 'Customer';
         const filter = { customer: actor.id, userType, awaiting: 'Requester' };
-        // A customer's bubble settles once they have opened the chat (see markSeen); vendors and suppliers keep it until they act.
-        if (userType === 'Customer') filter.requesterSeen = { $ne: true };
+        // The bubble settles once the person has opened the conversation (see markSeen); support's next reply raises it again.
+        filter.requesterSeen = { $ne: true };
         const tickets = await Ticket.find(filter)
             .select('order subject status lastMessageAt').sort({ lastMessageAt: -1 }).lean();
         res.status(200).json({
@@ -130,15 +131,15 @@ export const getMyAwaiting = async (req, res) => {
 
 /**
  * POST /api/tickets/:ticketId/seen
- * The customer opened the chat, so the "new reply" bubble for it settles. Support's next reply or status change
- * raises it again. Does nothing for anyone but the customer who raised the ticket.
+ * The person who raised the ticket (customer, vendor or supplier) opened the conversation, so the "new reply" bubble
+ * for it settles. Support's next reply or status change raises it again. Does nothing for anyone else.
  */
 export const markSeen = async (req, res) => {
     try {
         const ticket = await findTicket(req.params.ticketId);
         await requireSupportAccess(req, ticket);
         const actor = supportActor(req);
-        const isRequester = actor.role !== 'Admin' && String(ticket.customer) === String(actor.id) && ticket.userType === 'Customer';
+        const isRequester = actor.role !== 'Admin' && String(ticket.customer) === String(actor.id);
         if (isRequester && ticket.awaiting === 'Requester' && !ticket.requesterSeen) {
             await Ticket.updateOne({ _id: ticket._id }, { $set: { requesterSeen: true } }, { timestamps: false });
         }
@@ -191,14 +192,28 @@ export const updateTicketStatus = async (req, res) => {
     } catch (error) { fail(res, error); }
 };
 
+/**
+ * PUT /api/tickets/:ticketId
+ * The person who raised the request can change its HEADING (subject) and nothing else: the description is the
+ * first message of the conversation, which has already been sent, and the category is part of how it was filed.
+ * Anything else in the body is ignored. Admins reach the ticket through the status / reply routes, not this one.
+ */
 export const updateTicket = async (req, res) => {
     try {
         const ticket = await findTicket(req.params.ticketId);
         await requireSupportAccess(req, ticket);
+        const actor = supportActor(req);
+        if (actor.role === 'Admin' || String(ticket.customer) !== String(actor.id)) throw supportError('Only the person who raised this request can change its heading.', 403);
         if (['Resolved', 'Closed'].includes(ticket.status)) throw supportError('Resolved tickets cannot be edited', 400);
-        for (const field of ['subject', 'description']) if (req.body[field]) ticket[field] = req.body[field];
-        if (req.body.category) ticket.category = normalizeTicketCategory(req.body.category);
+        const subject = typeof req.body.subject === 'string' ? req.body.subject.replace(/\s+/g, ' ').trim() : '';
+        if (!subject) throw supportError('A heading is required.', 400);
+        if (subject.length > 150) throw supportError('The heading must be 150 characters or fewer.', 400);
+        ticket.subject = subject;
         await ticket.save();
+        // The admin panel shows the new heading straight away (list, open chat and the room of this ticket).
+        const update = { ticketId: String(ticket._id), subject: ticket.subject };
+        await emit('admins_pool', 'ticket_updated', update);
+        await emit(`ticket_${ticket._id}`, 'ticket_updated', update);
         res.status(200).json(ticketResponse(req, ticket));
     } catch (error) { fail(res, error); }
 };

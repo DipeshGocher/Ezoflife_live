@@ -67,6 +67,7 @@ const supplierApplicationSchema = new mongoose.Schema({
         category: String,
         capacityPerMonth: String,
         wholesaleRate: Number,
+        unit: String,
         bulkDiscount: Number,
         bulkThreshold: Number,
         movFreeDelivery: Number,

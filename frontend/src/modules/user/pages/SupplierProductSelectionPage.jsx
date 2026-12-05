@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { BASE_URL } from '../../../lib/api';
+import UnitPicker from '../../../shared/components/UnitPicker';
+import { unitLabel, unitProblem } from '../../../shared/utils/supplyUnit';
 
 const SupplierProductSelectionPage = () => {
   const navigate = useNavigate();
@@ -20,6 +22,7 @@ const SupplierProductSelectionPage = () => {
             productName: editingItem.productName,
             capacityPerMonth: editingItem.capacityPerMonth || '100 Units',
             wholesaleRate: editingItem.wholesaleRate || 0,
+            unit: editingItem.unit || '',
             bulkDiscount: editingItem.bulkDiscount || 0,
             bulkThreshold: editingItem.bulkThreshold || 0,
             movFreeDelivery: editingItem.movFreeDelivery || 0
@@ -78,6 +81,7 @@ const SupplierProductSelectionPage = () => {
             category: categoryStr, 
             capacityPerMonth: '100 Units',
             wholesaleRate: product.wholesaleRate || 0,
+            unit: product.unit || '',
             bulkDiscount: product.bulkDiscount || 0,
             bulkThreshold: product.bulkThreshold || 0,
             movFreeDelivery: product.movFreeDelivery || 0,
@@ -146,6 +150,13 @@ const SupplierProductSelectionPage = () => {
         return;
     }
 
+    const needsUnit = selectedItems.find((item) => unitProblem(item.unit));
+    if (needsUnit) {
+        toast.error(`Choose the unit for "${needsUnit.productName}" (what its wholesale rate is per)`);
+        setEditingItem(needsUnit);
+        return;
+    }
+
     try {
         const response = await fetch(`${BASE_URL}/supplier/select-products`, {
             method: 'POST',
@@ -196,7 +207,7 @@ const SupplierProductSelectionPage = () => {
                                     <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-900 border-r border-slate-200">Brand</th>
                                     <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-900 border-r border-slate-200">Material Name</th>
                                     <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-900 border-r border-slate-200">Pack Size / Quality</th>
-                                    <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-900 border-r border-slate-200">Wholesale Rate (₹)</th>
+                                    <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-900 border-r border-slate-200">Wholesale Rate (₹ per unit)</th>
                                     <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-900 border-r border-slate-200">Bulk Discount & Threshold</th>
                                     <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-900 border-r border-slate-200">Active</th>
                                     <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-900 border-r border-slate-200">MOV for Free Delivery</th>
@@ -279,7 +290,7 @@ const SupplierProductSelectionPage = () => {
                                                  </td>
                                                  <td className="px-5 py-3 border-r border-b border-slate-100">
                                                      <span className={`font-bold tabular-nums text-[11px] ${isCustomWholesale ? 'text-primary font-black bg-primary/10 px-1.5 py-0.5 rounded' : 'text-slate-800'}`}>
-                                                         {wholesaleRate === 0 || wholesaleRate === '-' || wholesaleRate === undefined || wholesaleRate === null ? '—' : `₹${wholesaleRate}`}
+                                                         {wholesaleRate === 0 || wholesaleRate === '-' || wholesaleRate === undefined || wholesaleRate === null ? '—' : `₹${wholesaleRate} / ${unitLabel(selectedData ? selectedData.unit : product.unit)}`}
                                                      </span>
                                                  </td>
                                                  <td className="px-5 py-3 border-r border-b border-slate-100">
@@ -288,7 +299,7 @@ const SupplierProductSelectionPage = () => {
                                                      ) : (
                                                          <div className={`flex flex-col min-w-[100px] ${isCustomBulk ? 'text-primary bg-primary/10 p-1 rounded' : ''}`}>
                                                              <span className={`font-bold tabular-nums text-[10px] ${isCustomBulk ? 'text-primary font-black' : 'text-slate-800'}`}>{bulkDiscount || 0}% Off</span>
-                                                             <span className={`text-[8px] font-bold uppercase tracking-widest mt-0.5 ${isCustomBulk ? 'text-primary/70' : 'text-slate-400'}`}>Min: {bulkThreshold || 0} Units</span>
+                                                             <span className={`text-[8px] font-bold uppercase tracking-widest mt-0.5 ${isCustomBulk ? 'text-primary/70' : 'text-slate-400'}`}>Min: {bulkThreshold || 0} {unitLabel(selectedData ? selectedData.unit : product.unit)}</span>
                                                          </div>
                                                      )}
                                                  </td>
@@ -390,9 +401,14 @@ const SupplierProductSelectionPage = () => {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Wholesale Rate (₹)</label>
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Unit (rate is per)</label>
+                                        <UnitPicker value={formState.unit} onChange={(unit) => setFormState((prev) => ({ ...prev, unit }))} className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all" />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Wholesale Rate (₹ per {formState.unit || 'unit'})</label>
                                         <input 
                                           type="number"
+                                          min="0"
                                           value={formState.wholesaleRate}
                                           onChange={(e) => setFormState({...formState, wholesaleRate: e.target.value})}
                                           className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all"
@@ -456,6 +472,7 @@ const SupplierProductSelectionPage = () => {
                                               ...editingItem,
                                               capacityPerMonth: formState.capacityPerMonth,
                                               wholesaleRate: Number(formState.wholesaleRate) || 0,
+                                              unit: formState.unit,
                                               bulkDiscount: Number(formState.bulkDiscount) || 0,
                                               bulkThreshold: Number(formState.bulkThreshold) || 0,
                                               movFreeDelivery: Number(formState.movFreeDelivery) || 0

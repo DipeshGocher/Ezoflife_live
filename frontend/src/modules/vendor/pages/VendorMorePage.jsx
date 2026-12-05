@@ -2,9 +2,13 @@ import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
+import NotificationBubble from '../../../shared/components/NotificationBubble';
+import { useSupportBadges } from '../../../shared/stores/supportBadgeStore';
 
 const VendorMorePage = () => {
   const navigate = useNavigate();
+  // Replies to requests raised from Help & FAQ (they are not on any order, so this is where they are announced).
+  const { generalTotal } = useSupportBadges(!!localStorage.getItem('token'));
 
   const menuSections = useMemo(() => [
     {
@@ -79,9 +83,12 @@ const VendorMorePage = () => {
                     <span className="block font-black text-sm tracking-tight leading-none text-slate-900 group-hover:text-slate-950">{item.title}</span>
                   </div>
                 </div>
-                <span className="material-symbols-outlined text-lg transition-transform group-hover:translate-x-1 text-slate-200">
-                  {item.rightIcon || 'chevron_right'}
-                </span>
+                <div className="flex items-center gap-2">
+                  {item.path === "/vendor/support" && <NotificationBubble inline count={generalTotal} label="new support reply" />}
+                  <span className="material-symbols-outlined text-lg transition-transform group-hover:translate-x-1 text-slate-200">
+                    {item.rightIcon || 'chevron_right'}
+                  </span>
+                </div>
               </motion.button>
             ))}
           </div>

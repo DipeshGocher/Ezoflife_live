@@ -1,5 +1,7 @@
 import MultiSelectFilter from '../components/common/MultiSelectFilter';
 import Select from '../../../shared/components/Select';
+import UnitPicker from '../../../shared/components/UnitPicker';
+import { rateText, unitProblem } from '../../../shared/utils/supplyUnit';
 import { appDialog } from '../../../shared/stores/appDialogStore';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { vendorMasterSupplyApi, vendorSupplyCategoryApi, mediaApi } from '../../../lib/api';
@@ -31,6 +33,7 @@ const VendorMasterSupplyManagement = () => {
         brand: 'Generic',
         quantity: '1 Unit',
         wholesaleRate: '',
+        unit: '',
         bulkDiscount: '0',
         bulkThreshold: '0',
         isActive: 'y',
@@ -107,7 +110,7 @@ const VendorMasterSupplyManagement = () => {
             toast.error('No master supplies available to download');
             return;
         }
-        const headers = ['Zone', 'SKU ID', 'Category ID', 'HSN Code', 'GST', 'Brand', 'Material Name', 'Quantity', 'Wholesale Rate', 'Bulk Discount (%)', 'Bulk Threshold', 'Active', 'Delivery Frequency', 'MOV Free Delivery', 'Supplier ID', 'Supplier Facility Name', 'Platform Fee Rule', 'Platform Fee / Unit (est.)'];
+        const headers = ['Zone', 'SKU ID', 'Category ID', 'HSN Code', 'GST', 'Brand', 'Material Name', 'Quantity', 'Wholesale Rate', 'Unit', 'Bulk Discount (%)', 'Bulk Threshold', 'Active', 'Delivery Frequency', 'MOV Free Delivery', 'Supplier ID', 'Supplier Facility Name', 'Platform Fee Rule', 'Platform Fee / Unit (est.)'];
         const rows = supplies.map(s => [
             s.zoneName || '—',
             s.skuId || '—',
@@ -118,6 +121,7 @@ const VendorMasterSupplyManagement = () => {
             s.materialName || '',
             s.quantity || '',
             s.wholesaleRate || 0,
+            s.unit || '',
             s.bulkDiscount || 0,
             s.bulkThreshold || 0,
             s.isActive || 'y',
@@ -151,13 +155,13 @@ const VendorMasterSupplyManagement = () => {
     const handleDownloadTemplate = () => {
         const headers = [
             'materialName', 'mainCategory', 'subCategory', 'hsnCode', 'gst', 
-            'brand', 'quantity', 'wholesaleRate', 'bulkDiscount', 'bulkThreshold', 
+            'brand', 'quantity', 'wholesaleRate', 'unit', 'bulkDiscount', 'bulkThreshold', 
             'isActive', 'deliveryFrequency', 'movFreeDelivery', 'supplierId', 'supplierFacilityName'
         ];
         const sample = [
-            ['Ultra Clean Liquid Soap', 'Supplier Category A', 'Item Type X', '2800', '18', 'Generic', '10 Litres', '450', '5', '10', 'y', 'Weekly', '2000', 'SUP-001', 'Main Facility'],
-            ['Specialist Spray Solvent', 'Supplier Category B', 'Item Type Y', '2800', '18', 'Brand Y', '5 Litres', '320', '8', '20', 'y', 'Bi-weekly', '1500', 'SUP-002', 'North Facility'],
-            ['Soft Fiber Dryer Sheets', 'Supplier Category C', 'Item Type Z', '2800', '18', 'Brand Z', '100 Pcs', '120', '0', '0', 'n', 'Monthly', '0', 'SUP-001', 'Main Facility']
+            ['Ultra Clean Liquid Soap', 'Supplier Category A', 'Item Type X', '2800', '18', 'Generic', '10', '450', 'Litre', '5', '10', 'y', 'Weekly', '2000', 'SUP-001', 'Main Facility'],
+            ['Specialist Spray Solvent', 'Supplier Category B', 'Item Type Y', '2800', '18', 'Brand Y', '5', '320', 'Litre', '8', '20', 'y', 'Bi-weekly', '1500', 'SUP-002', 'North Facility'],
+            ['Soft Fiber Dryer Sheets', 'Supplier Category C', 'Item Type Z', '2800', '18', 'Brand Z', '100', '120', 'Piece', '0', '0', 'n', 'Monthly', '0', 'SUP-001', 'Main Facility']
         ];
         const ws = XLSX.utils.aoa_to_sheet([headers, ...sample]);
         const wb = XLSX.utils.book_new();
@@ -199,6 +203,7 @@ const VendorMasterSupplyManagement = () => {
                     const brand = row['brand'] || row['Brand'] || 'Generic';
                     const quantity = row['quantity'] || row['Quantity'] || '1 Unit';
                     const wholesaleRate = row['wholesaleRate'] || row['Wholesale Rate'] || row['price'] || row['Price'] || 0;
+                    const unit = String(row['unit'] || row['Unit'] || '').trim();
                     const bulkDiscount = row['bulkDiscount'] || row['Bulk Discount'] || 0;
                     const bulkThreshold = row['bulkThreshold'] || row['Bulk Threshold'] || 0;
                     const isActive = String(row['isActive'] || row['Active'] || 'y').toLowerCase().trim();
@@ -222,6 +227,7 @@ const VendorMasterSupplyManagement = () => {
                         brand: String(brand).trim(),
                         quantity: String(quantity).trim(),
                         wholesaleRate: Number(wholesaleRate) || 0,
+                        unit,
                         bulkDiscount: Number(bulkDiscount) || 0,
                         bulkThreshold: Number(bulkThreshold) || 0,
                         isActive: (isActive === 'n' || isActive === 'no' || isActive === 'false') ? 'n' : 'y',
@@ -309,6 +315,7 @@ const VendorMasterSupplyManagement = () => {
                 brand: supply.brand || 'Generic',
                 quantity: supply.quantity || '1 Unit',
                 wholesaleRate: supply.wholesaleRate || '',
+                unit: supply.unit || '',
                 bulkDiscount: supply.bulkDiscount || '0',
                 bulkThreshold: supply.bulkThreshold || '0',
                 isActive: supply.isActive || 'y',
@@ -329,6 +336,7 @@ const VendorMasterSupplyManagement = () => {
                 brand: 'Generic',
                 quantity: '1 Unit',
                 wholesaleRate: '',
+                unit: '',
                 bulkDiscount: '0',
                 bulkThreshold: '0',
                 isActive: 'y',
@@ -383,9 +391,14 @@ const VendorMasterSupplyManagement = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+            if (!editingSupply || formData.unit) {
+                const unitIssue = unitProblem(formData.unit);
+                if (unitIssue) { toast.error(unitIssue); return; }
+            }
         try {
             const payload = {
                 ...formData,
+                unit: formData.unit || undefined,
                 gst: Number(formData.gst) || 18,
                 wholesaleRate: Number(formData.wholesaleRate) || 0,
                 bulkDiscount: Number(formData.bulkDiscount) || 0,
@@ -539,9 +552,9 @@ const VendorMasterSupplyManagement = () => {
         {
             header: 'Wholesale Rate (₹)',
             key: 'wholesaleRate',
-            render: (val) => (
+            render: (val, row) => (
                 <span className="font-bold tabular-nums text-slate-800">
-                    {val === 0 || val === '-' || val === undefined || val === null ? '—' : `₹${val}`}
+                    {val === 0 || val === '-' || val === undefined || val === null ? '—' : rateText(val, row.unit)}
                 </span>
             )
         },
@@ -884,7 +897,12 @@ const VendorMasterSupplyManagement = () => {
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Wholesale Rate (₹)</label>
+                                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Unit (rate is per) *</label>
+                                    <UnitPicker value={formData.unit} onChange={(unit) => setFormData((prev) => ({ ...prev, unit }))} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-sm text-[11px] font-bold text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none" />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Wholesale Rate (₹ per {formData.unit || 'unit'})</label>
                                     <input 
                                         required
                                         type="number"
@@ -1148,7 +1166,7 @@ const VendorMasterSupplyManagement = () => {
                                                                 <td className="px-4 py-2 text-slate-900 uppercase">{row.materialName || <span className="text-rose-400">—</span>}</td>
                                                                 <td className="px-4 py-2 text-slate-900 uppercase">{row.mainCategory || <span className="text-rose-400">—</span>}</td>
                                                                 <td className="px-4 py-2 text-slate-500">{row.subCategory || <span className="text-rose-400">—</span>}</td>
-                                                                <td className="px-4 py-2 text-slate-500">₹{row.wholesaleRate}</td>
+                                                                <td className="px-4 py-2 text-slate-500">{rateText(row.wholesaleRate, row.unit)}</td>
                                                                 <td className="px-4 py-2">
                                                                     <span className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase ${row.isActive === 'y' ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-400'}`}>
                                                                         {row.isActive}

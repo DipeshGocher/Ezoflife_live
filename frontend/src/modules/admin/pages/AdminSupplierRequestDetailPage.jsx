@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { BASE_URL } from '../../../lib/api';
+import { rateText } from '../../../shared/utils/supplyUnit';
 
 const REVISION_FLAGS = [
   { id: 'registeredBusinessName', label: 'Business Name' },
@@ -294,7 +295,7 @@ const AdminSupplierRequestDetailPage = () => {
                                     <div>
                                         <p className="text-[8px] font-black text-slate-400 uppercase mb-0.5">Wholesale Rate</p>
                                         <p className="text-[11px] font-bold text-slate-800 tabular-nums">
-                                            {p.wholesaleRate === 0 || p.wholesaleRate === '-' || !p.wholesaleRate ? '—' : `₹${p.wholesaleRate}`}
+                                            {p.wholesaleRate === 0 || p.wholesaleRate === '-' || !p.wholesaleRate ? '—' : rateText(p.wholesaleRate, p.unit)}
                                         </p>
                                     </div>
                                     <div>
