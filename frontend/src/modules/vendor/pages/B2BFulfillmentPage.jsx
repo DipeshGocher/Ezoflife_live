@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { materialApi, jobApi, b2bOrderApi } from '../../../lib/api';
 import toast from 'react-hot-toast';
+import { calculateVendorCart } from '../utils/vendorCartCalculations';
 
 const B2BFulfillmentPage = () => {
     const navigate = useNavigate();
@@ -50,40 +51,19 @@ const B2BFulfillmentPage = () => {
         fetchMaterials();
     }, [vendorId]);
 
-    const { itemSubtotal, totalDeliveryCharges, grandTotal, supplierTotals } = useMemo(() => {
-        let subTotal = 0;
-        const supplierGroups = {};
+    const { itemSubtotal, totalDeliveryCharges, grandTotal } = useMemo(() => {
+        const subTotal = cart.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
 
-        // Calculate item subtotal and group by supplier
-        cart.forEach(item => {
-            const itemTotal = (item.price || 0) * (item.quantity || 1);
-            subTotal += itemTotal;
-            
-            if (!supplierGroups[item.supplierId]) {
-                supplierGroups[item.supplierId] = {
-                    totalAmount: 0,
-                    movFreeDelivery: item.movFreeDelivery,
-                    deliveryCharges: item.deliveryCharges
-                };
-            }
-            supplierGroups[item.supplierId].totalAmount += itemTotal;
-        });
-
-        // Calculate delivery charges per supplier
-        let deliveryTotal = 0;
-        Object.values(supplierGroups).forEach(group => {
-            if (group.totalAmount < group.movFreeDelivery) {
-                deliveryTotal += group.deliveryCharges;
-            }
-        });
+        // Free delivery is decided per product, with the same calculation the cart page and the server use.
+        const cartById = Object.fromEntries(cart.map(item => [item.id, item.quantity || 1]));
+        const deliveryTotal = calculateVendorCart(cartById, liveSupplies).totalDeliveryCharges;
 
         return {
             itemSubtotal: subTotal,
             totalDeliveryCharges: deliveryTotal,
-            grandTotal: subTotal + deliveryTotal,
-            supplierTotals: supplierGroups
+            grandTotal: subTotal + deliveryTotal
         };
-    }, [cart]);
+    }, [cart, liveSupplies]);
 
     const addToCart = (item) => {
         setCart(prev => {

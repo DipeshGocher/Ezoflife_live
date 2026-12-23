@@ -217,7 +217,7 @@ test.describe('13. B2B orders: locked for the vendor, rejectable by the supplier
         // free delivery explained (open the full details)
         await page.getByRole('button', { name: /more/i }).first().click();
         await expect(page.getByTestId('free-delivery-notice')).toContainText(/Free delivery applied/);
-        await expect(page.getByTestId('free-delivery-notice')).toContainText(/free-delivery minimum of ₹100/);
+        await expect(page.getByTestId('free-delivery-notice')).toContainText(/free-delivery minimum is ₹100/);
         await page.getByRole('button', { name: 'Close', exact: true }).last().click();
 
         // reject needs a reason

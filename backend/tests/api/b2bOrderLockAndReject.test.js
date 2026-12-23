@@ -3,7 +3,7 @@
  *
  *  a. Once a vendor has placed an order they cannot change it: the app tells them to contact the supplier
  *     and gives the supplier's details. The supplier can reject the order (with a reason) before dispatch.
- *  b. The free-delivery decision is recorded on the order, so the supplier can be told why delivery was free.
+ *  b. The free-delivery decision (made per product) is recorded on the order, so the supplier can be told why delivery was free.
  */
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,16 +59,20 @@ describe('13b. free delivery is recorded on the order, so the supplier knows why
     test('below the supplier\'s minimum: delivery is charged and the order says so', async () => {
         const o = await placeOrder(2); // ₹200 < ₹500
         assert.equal(o.freeDelivery.applied, false);
-        assert.equal(o.freeDelivery.threshold, 500);
         assert.equal(o.freeDelivery.goodsSubtotal, 200);
+        assert.equal(o.freeDelivery.lines.length, 1);
+        assert.equal(o.freeDelivery.lines[0].minAmount, 500);
+        assert.equal(o.freeDelivery.lines[0].amount, 200);
+        assert.equal(o.freeDelivery.lines[0].free, false);
         assert.ok(o.deliveryCharge > 0);
     });
 
     test('at or above the minimum: delivery is free and the order records the supplier\'s own rule', async () => {
         const o = await placeOrder(6); // ₹600 >= ₹500
         assert.equal(o.freeDelivery.applied, true);
-        assert.equal(o.freeDelivery.threshold, 500);
         assert.equal(o.freeDelivery.goodsSubtotal, 600);
+        assert.equal(o.freeDelivery.lines[0].minAmount, 500);
+        assert.equal(o.freeDelivery.lines[0].free, true);
         assert.equal(o.deliveryCharge, 0);
     });
 
@@ -76,7 +80,10 @@ describe('13b. free delivery is recorded on the order, so the supplier knows why
         const o = await placeOrder(6);
         const res = await api(env.baseUrl, `/api/b2b-orders/${o._id}`, { method: 'GET', token: supplier.token });
         assert.equal(res.status, 200);
-        assert.deepEqual({ ...res.body.freeDelivery }, { threshold: 500, goodsSubtotal: 600, applied: true });
+        assert.equal(res.body.freeDelivery.applied, true);
+        assert.equal(res.body.freeDelivery.goodsSubtotal, 600);
+        assert.equal(res.body.freeDelivery.lines[0].minAmount, 500);
+        assert.equal(res.body.freeDelivery.lines[0].free, true);
     });
 });
 

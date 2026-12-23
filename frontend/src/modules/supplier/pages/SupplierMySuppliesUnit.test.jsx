@@ -174,11 +174,73 @@ describe('the free-delivery box explains itself', () => {
     expect(hint().getAttribute('data-offered')).toBe('false');
     const box = within(form()).getByText(/MOV FOR FREE DELIVERY/).closest('div.space-y-1\\.5').querySelector('input');
     fireEvent.change(box, { target: { value: '2000' } });
-    expect(hint().textContent).toContain('₹2,000');
+    expect(hint().textContent).toContain('₹2000');
+    expect(hint().getAttribute('data-offered')).toBe('true');
   });
 
   it('the edit form shows it too, filled from the product', async () => {
     await openEditorFor('Rice');
     expect(screen.getByTestId('free-delivery-hint')).toBeTruthy();
+  });
+});
+
+describe('the free-delivery rule is set per product: amount, quantity, and either/both', () => {
+  // the add form is a <form>; the edit form is a plain modal, so fall back to the whole page
+  const root = () => within(form() || document.body);
+  const amountBox = () => root().getByText(/MOV FOR FREE DELIVERY/).closest('div.space-y-1\\.5').querySelector('input');
+  const qtyBox = () => root().getByTestId('free-delivery-min-qty');
+  const modeBox = () => root().getByTestId('free-delivery-mode');
+
+  it('the add form has a minimum-quantity box, and the either/both choice is locked until both are set', async () => {
+    await fillCreateForm();
+    expect(qtyBox()).toBeTruthy();
+    expect(modeBox().disabled).toBe(true);
+    fireEvent.change(amountBox(), { target: { value: '500' } });
+    expect(modeBox().disabled).toBe(true);
+    fireEvent.change(qtyBox(), { target: { value: '10' } });
+    expect(modeBox().disabled).toBe(false);
+  });
+
+  it('the hint follows both boxes and the choice', async () => {
+    await fillCreateForm();
+    fireEvent.change(amountBox(), { target: { value: '500' } });
+    fireEvent.change(qtyBox(), { target: { value: '10' } });
+    const hint = () => root().getByTestId('free-delivery-hint');
+    expect(hint().textContent).toContain('₹500 or 10 units');
+    fireEvent.change(modeBox(), { target: { value: 'all' } });
+    expect(hint().textContent).toContain('₹500 and 10 units');
+  });
+
+  it('a new product is sent with its amount, quantity and mode', async () => {
+    await fillCreateForm({ rate: '80' });
+    pickOption(within(form()).getByLabelText('Unit'), 'Kg');
+    fireEvent.change(amountBox(), { target: { value: '500' } });
+    fireEvent.change(qtyBox(), { target: { value: '10' } });
+    fireEvent.change(modeBox(), { target: { value: 'all' } });
+    submit();
+    await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
+    expect(api.create.mock.calls[0][0]).toMatchObject({ movFreeDelivery: 500, freeDeliveryMinQty: 10, freeDeliveryMode: 'all' });
+  });
+
+  it('a product with nothing set is sent with 0 and the default "any"', async () => {
+    await fillCreateForm({ rate: '80' });
+    pickOption(within(form()).getByLabelText('Unit'), 'Kg');
+    submit();
+    await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
+    expect(api.create.mock.calls[0][0]).toMatchObject({ movFreeDelivery: 0, freeDeliveryMinQty: 0, freeDeliveryMode: 'any' });
+  });
+
+  it('the edit form is filled from the product, and saving sends the changed rule', async () => {
+    api.getAll.mockImplementation(async (filters = {}) => (filters.supplierId === 'SUP-8801'
+      ? [{ ...existing[0], movFreeDelivery: 300, freeDeliveryMinQty: 5, freeDeliveryMode: 'all' }, existing[1]] : []));
+    await openEditorFor('Rice');
+    expect(amountBox().value).toBe('300');
+    expect(qtyBox().value).toBe('5');
+    expect(modeBox().value).toBe('all');
+    expect(modeBox().disabled).toBe(false);
+    fireEvent.change(qtyBox(), { target: { value: '8' } });
+    fireEvent.click(screen.getByText('Save Changes'));
+    await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
+    expect(api.update.mock.calls[0][1]).toMatchObject({ movFreeDelivery: 300, freeDeliveryMinQty: 8, freeDeliveryMode: 'all' });
   });
 });

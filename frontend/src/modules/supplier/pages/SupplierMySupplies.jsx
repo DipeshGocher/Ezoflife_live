@@ -9,7 +9,8 @@ import toast from 'react-hot-toast';
 import { Loader2 } from 'lucide-react';
 import { resolveProductTaxonomy, missingProductFields } from '../utils/productForm';
 import UnitPicker from '../../../shared/components/UnitPicker';
-import FreeDeliveryHint from '../components/FreeDeliveryHint';
+import FreeDeliveryRuleFields from '../components/FreeDeliveryRuleFields';
+import { getFreeDeliveryRule, describeFreeDeliveryRule } from '../../../../../shared/freeDelivery.mjs';
 import { unitLabel, rateText, stockProblem } from '../../../shared/utils/supplyUnit';
 
 const SupplierMySupplies = () => {
@@ -113,6 +114,8 @@ const SupplierMySupplies = () => {
                     bulkDiscount: matched.bulkDiscount || 0,
                     bulkThreshold: matched.bulkThreshold || 0,
                     movFreeDelivery: matched.movFreeDelivery || 0,
+                    freeDeliveryMinQty: matched.freeDeliveryMinQty || 0,
+                    freeDeliveryMode: matched.freeDeliveryMode || 'any',
                     deliveryFrequency: matched.deliveryFrequency || '-',
                     description: matched.description || '',
                     images: matched.images || [],
@@ -135,6 +138,8 @@ const SupplierMySupplies = () => {
                 bulkDiscount: 0,
                 bulkThreshold: 0,
                 movFreeDelivery: 0,
+                freeDeliveryMinQty: 0,
+                freeDeliveryMode: 'any',
                 deliveryFrequency: '-',
                 description: '',
                 images: [],
@@ -170,6 +175,8 @@ const SupplierMySupplies = () => {
         bulkDiscount: 0,
         bulkThreshold: 0,
         movFreeDelivery: 0,
+        freeDeliveryMinQty: 0,
+        freeDeliveryMode: 'any',
         brand: 'Generic',
         hsnCode: '-',
         gst: 18,
@@ -190,6 +197,8 @@ const SupplierMySupplies = () => {
             bulkDiscount: supply.bulkDiscount || 0,
             bulkThreshold: supply.bulkThreshold || 0,
             movFreeDelivery: supply.movFreeDelivery || 0,
+            freeDeliveryMinQty: supply.freeDeliveryMinQty || 0,
+            freeDeliveryMode: supply.freeDeliveryMode || 'any',
             brand: supply.brand || 'Generic',
             hsnCode: supply.hsnCode || '-',
             gst: supply.gst || 18,
@@ -224,6 +233,8 @@ const SupplierMySupplies = () => {
         bulkDiscount: 0,
         bulkThreshold: 0,
         movFreeDelivery: 0,
+        freeDeliveryMinQty: 0,
+        freeDeliveryMode: 'any',
         deliveryFrequency: '-',
         description: '',
         images: [],
@@ -305,6 +316,8 @@ const SupplierMySupplies = () => {
                 bulkDiscount: Number(createForm.bulkDiscount) || 0,
                 bulkThreshold: Number(createForm.bulkThreshold) || 0,
                 movFreeDelivery: Number(createForm.movFreeDelivery) || 0,
+                freeDeliveryMinQty: Number(createForm.freeDeliveryMinQty) || 0,
+                freeDeliveryMode: createForm.freeDeliveryMode === 'all' ? 'all' : 'any',
                 brand: createForm.brand,
                 hsnCode: createForm.hsnCode,
                 gst: Number(createForm.gst) || 18,
@@ -337,6 +350,8 @@ const SupplierMySupplies = () => {
                     bulkDiscount: 0,
                     bulkThreshold: 0,
                     movFreeDelivery: 0,
+                    freeDeliveryMinQty: 0,
+                    freeDeliveryMode: 'any',
                     deliveryFrequency: '-',
                     description: '',
                     images: [],
@@ -420,6 +435,8 @@ const SupplierMySupplies = () => {
                 bulkDiscount: Number(editForm.bulkDiscount) || 0,
                 bulkThreshold: Number(editForm.bulkThreshold) || 0,
                 movFreeDelivery: Number(editForm.movFreeDelivery) || 0,
+                freeDeliveryMinQty: Number(editForm.freeDeliveryMinQty) || 0,
+                freeDeliveryMode: editForm.freeDeliveryMode === 'all' ? 'all' : 'any',
                 brand: editForm.brand,
                 hsnCode: editForm.hsnCode,
                 gst: Number(editForm.gst) || 18,
@@ -759,8 +776,8 @@ const SupplierMySupplies = () => {
                                     <span className="text-xs font-black text-slate-800 uppercase tracking-wider">{supply.deliveryFrequency || 'Weekly'}</span>
                                 </div>
                                 <div className="border border-slate-100 p-4 rounded-2xl flex flex-col justify-center">
-                                    <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">MOV for Free Delivery</span>
-                                    <span className="text-xs font-black text-slate-800">₹{supply.movFreeDelivery || 0}</span>
+                                    <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Free Delivery On This Product</span>
+                                    <span className="text-xs font-black text-slate-800">{describeFreeDeliveryRule(getFreeDeliveryRule(supply)) || 'Not offered'}</span>
                                 </div>
                             </div>
                         </div>
@@ -971,7 +988,7 @@ const SupplierMySupplies = () => {
                                         />
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Minimum order value for free delivery. When a vendor's order from you reaches this amount, delivery is free and they see \"Free Delivery Unlocked\". Enter 0 if you never offer free delivery."}>MOV FOR FREE DELIVERY (₹)</FieldLabel>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Minimum amount (before GST) of THIS product for free delivery. When a vendor orders this much of this product, delivery on it is free. Other products in the order do not count towards it. Enter 0 to not use an amount minimum."}>MOV FOR FREE DELIVERY (₹)</FieldLabel>
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                             <input 
@@ -982,9 +999,9 @@ const SupplierMySupplies = () => {
                                               className="w-full pl-8 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all"
                                             />
                                         </div>
-                                        <FreeDeliveryHint value={editForm.movFreeDelivery} />
                                     </div>
                                 </div>
+                                <FreeDeliveryRuleFields form={editForm} setForm={setEditForm} />
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
@@ -1314,7 +1331,7 @@ const SupplierMySupplies = () => {
                                         />
                                     </div>
                                     <div className="space-y-1.5 text-left">
-                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Minimum order value for free delivery. When a vendor's order from you reaches this amount, delivery is free and they see \"Free Delivery Unlocked\". Enter 0 if you never offer free delivery."}>MOV FOR FREE DELIVERY (₹)</FieldLabel>
+                                        <FieldLabel className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1" hint={"Minimum amount (before GST) of THIS product for free delivery. When a vendor orders this much of this product, delivery on it is free. Other products in the order do not count towards it. Enter 0 to not use an amount minimum."}>MOV FOR FREE DELIVERY (₹)</FieldLabel>
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-black text-slate-300">₹</span>
                                             <input 
@@ -1326,9 +1343,9 @@ const SupplierMySupplies = () => {
                                                 className="w-full pl-8 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all placeholder:text-slate-300"
                                             />
                                         </div>
-                                        <FreeDeliveryHint value={createForm.movFreeDelivery} />
                                     </div>
                                 </div>
+                                <FreeDeliveryRuleFields form={createForm} setForm={setCreateForm} />
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5 text-left">
@@ -1764,7 +1781,7 @@ const SupplierMySupplies = () => {
                                                         </td>
                                                         <td className="p-4">
                                                             <span className="text-xs font-bold text-slate-900 tabular-nums">
-                                                                {item.movFreeDelivery ? `₹${item.movFreeDelivery}` : '—'}
+                                                                {describeFreeDeliveryRule(getFreeDeliveryRule(item)) || '—'}
                                                             </span>
                                                         </td>
                                                     </tr>

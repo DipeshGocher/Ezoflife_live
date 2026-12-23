@@ -84,9 +84,22 @@ const vendorMasterSupplySchema = new mongoose.Schema({
         trim: true,
         default: '-'
     },
+    // Free delivery is decided per product (see utils/freeDelivery.js): this product ships free when the
+    // goods amount reaches movFreeDelivery (rupees, 0 = not set) and/or the quantity reaches
+    // freeDeliveryMinQty (units, 0 = not set). freeDeliveryMode picks whether one or both must be reached.
     movFreeDelivery: {
         type: Number,
         default: 0
+    },
+    freeDeliveryMinQty: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+    freeDeliveryMode: {
+        type: String,
+        enum: ['any', 'all'],
+        default: 'any'
     },
     supplierId: {
         type: String,

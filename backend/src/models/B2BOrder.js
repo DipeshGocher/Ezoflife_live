@@ -140,12 +140,27 @@ const b2bOrderSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
-    // Why the delivery was free (or not), frozen when the order was placed. The supplier's own
-    // "MOV for free delivery" setting drives this, so the supplier is told when it applied.
+    // Why the delivery was free (or not), frozen when the order was placed. Decided per product from the
+    // supplier's own free-delivery rule on that product, so the supplier is told which products shipped
+    // free and which carried a delivery charge. `threshold` / `applied` are kept for orders placed before
+    // the per-product rule (they describe one whole-order rule); new orders fill `lines`.
     freeDelivery: {
         threshold: { type: Number, default: 0 },
         goodsSubtotal: { type: Number, default: 0 },
-        applied: { type: Boolean, default: false }
+        applied: { type: Boolean, default: false },
+        lines: [{
+            _id: false,
+            materialId: { type: String, default: '' },
+            name: { type: String, default: '' },
+            quantity: { type: Number, default: 0 },
+            amount: { type: Number, default: 0 },
+            minAmount: { type: Number, default: 0 },
+            minQty: { type: Number, default: 0 },
+            mode: { type: String, enum: ['any', 'all'], default: 'any' },
+            hasRule: { type: Boolean, default: false },
+            free: { type: Boolean, default: false },
+            charge: { type: Number, default: 0 }
+        }]
     },
     // Filled when the supplier refuses the order.
     rejection: {

@@ -148,6 +148,52 @@ describe('13b: FreeDeliveryNotice explains the supplier\'s own free-delivery rul
   });
 });
 
+describe('13b: FreeDeliveryNotice for orders decided per product', () => {
+  const line = (over = {}) => ({ materialId: 'm1', name: 'Caustic Soda', quantity: 6, amount: 600, minAmount: 500, minQty: 0, mode: 'any', hasRule: true, free: true, charge: 0, ...over });
+
+  it('lists each product with its own minimum and whether it shipped free', () => {
+    render(<FreeDeliveryNotice order={order({ deliveryCharge: 40, freeDelivery: { applied: true, threshold: 0, goodsSubtotal: 700, lines: [
+      line(),
+      line({ materialId: 'm2', name: 'Soap', quantity: 2, amount: 100, minAmount: 0, minQty: 10, free: false, charge: 40 }),
+    ] } })} />);
+    const n = screen.getByTestId('free-delivery-notice');
+    expect(n.dataset.perProduct).toBe('true');
+    expect(n.dataset.applied).toBe('true');
+    expect(n.textContent).toMatch(/Free delivery on some products/);
+    const rows = screen.getAllByTestId('free-delivery-line');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].dataset.free).toBe('true');
+    expect(rows[0].textContent).toMatch(/Caustic Soda/);
+    expect(rows[0].textContent).toMatch(/minimum is ₹500/);
+    expect(rows[1].dataset.free).toBe('false');
+    expect(rows[1].textContent).toMatch(/minimum is 10 units/);
+    expect(rows[1].textContent).toMatch(/Charged ₹40/);
+  });
+
+  it('every product with an offer shipped free and nothing was charged', () => {
+    render(<FreeDeliveryNotice order={order({ deliveryCharge: 0, freeDelivery: { applied: true, threshold: 0, goodsSubtotal: 600, lines: [line()] } })} />);
+    expect(screen.getByTestId('free-delivery-notice').textContent).toMatch(/Free delivery applied/);
+  });
+
+  it('no product reached its minimum: delivery charged, each product says so', () => {
+    render(<FreeDeliveryNotice order={order({ deliveryCharge: 40, freeDelivery: { applied: false, threshold: 0, goodsSubtotal: 100, lines: [line({ amount: 100, quantity: 1, free: false, charge: 40 })] } })} />);
+    const n = screen.getByTestId('free-delivery-notice');
+    expect(n.dataset.applied).toBe('false');
+    expect(n.textContent).toMatch(/Delivery charged/);
+    expect(n.textContent).toMatch(/Charged ₹40/);
+  });
+
+  it('shows an "either" or "both" minimum in plain words', () => {
+    render(<FreeDeliveryNotice order={order({ deliveryCharge: 0, freeDelivery: { applied: true, threshold: 0, goodsSubtotal: 600, lines: [line({ minAmount: 500, minQty: 10, mode: 'all' })] } })} />);
+    expect(screen.getByTestId('free-delivery-line').textContent).toMatch(/₹500 and 10 units/);
+  });
+
+  it('products without an offer are not listed', () => {
+    const { container } = render(<FreeDeliveryNotice order={order({ deliveryCharge: 40, freeDelivery: { applied: false, threshold: 0, goodsSubtotal: 100, lines: [line({ hasRule: false, minAmount: 0, free: false, charge: 40 })] } })} />);
+    expect(container.firstChild).toBeNull();
+  });
+});
+
 describe('Supplier order details modal', () => {
   it('shows the free-delivery explanation inside the bill summary', () => {
     render(<SupplierOrderDetailsModal order={order({ deliveryCharge: 0, freeDelivery: { applied: true, threshold: 100, goodsSubtotal: 100 } })} statusLabel="New" onClose={vi.fn()} />);

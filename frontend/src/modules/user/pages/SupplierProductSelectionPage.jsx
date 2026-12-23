@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { BASE_URL } from '../../../lib/api';
 import UnitPicker from '../../../shared/components/UnitPicker';
 import { unitLabel, unitProblem } from '../../../shared/utils/supplyUnit';
+import { getFreeDeliveryRule, describeFreeDeliveryRule } from '../../../../../shared/freeDelivery.mjs';
 
 const SupplierProductSelectionPage = () => {
   const navigate = useNavigate();
@@ -25,7 +26,9 @@ const SupplierProductSelectionPage = () => {
             unit: editingItem.unit || '',
             bulkDiscount: editingItem.bulkDiscount || 0,
             bulkThreshold: editingItem.bulkThreshold || 0,
-            movFreeDelivery: editingItem.movFreeDelivery || 0
+            movFreeDelivery: editingItem.movFreeDelivery || 0,
+            freeDeliveryMinQty: editingItem.freeDeliveryMinQty || 0,
+            freeDeliveryMode: editingItem.freeDeliveryMode || 'any'
         });
     } else {
         setFormState(null);
@@ -85,6 +88,8 @@ const SupplierProductSelectionPage = () => {
             bulkDiscount: product.bulkDiscount || 0,
             bulkThreshold: product.bulkThreshold || 0,
             movFreeDelivery: product.movFreeDelivery || 0,
+            freeDeliveryMinQty: product.freeDeliveryMinQty || 0,
+            freeDeliveryMode: product.freeDeliveryMode || 'any',
             images: []
         }]);
     }
@@ -231,10 +236,11 @@ const SupplierProductSelectionPage = () => {
                                         const bulkDiscount = selectedData ? selectedData.bulkDiscount : (product.bulkDiscount || 0);
                                         const bulkThreshold = selectedData ? selectedData.bulkThreshold : (product.bulkThreshold || 0);
                                         const movFreeDelivery = selectedData ? selectedData.movFreeDelivery : (product.movFreeDelivery || 0);
+                                        const freeDeliveryText = describeFreeDeliveryRule(getFreeDeliveryRule(selectedData || product));
 
                                         const isCustomWholesale = selectedData && selectedData.wholesaleRate !== product.wholesaleRate;
                                         const isCustomBulk = selectedData && (selectedData.bulkDiscount !== product.bulkDiscount || selectedData.bulkThreshold !== product.bulkThreshold);
-                                        const isCustomMOV = selectedData && selectedData.movFreeDelivery !== product.movFreeDelivery;
+                                        const isCustomMOV = selectedData && (selectedData.movFreeDelivery !== product.movFreeDelivery || (selectedData.freeDeliveryMinQty || 0) !== (product.freeDeliveryMinQty || 0));
 
                                         const categoryStr = product.categoryId 
                                             ? `${product.categoryId.mainCategory} — ${product.categoryId.subCategory}`
@@ -310,7 +316,7 @@ const SupplierProductSelectionPage = () => {
                                                  </td>
                                                  <td className="px-5 py-3 border-r border-b border-slate-100">
                                                      <span className={`font-bold tabular-nums text-[10px] ${isCustomMOV ? 'text-primary font-black bg-primary/10 px-1.5 py-0.5 rounded' : 'text-slate-500'}`}>
-                                                         {movFreeDelivery === 0 || movFreeDelivery === '-' || movFreeDelivery === undefined || movFreeDelivery === null ? '—' : `₹${movFreeDelivery}`}
+                                                         {freeDeliveryText || '—'}
                                                      </span>
                                                  </td>
                                                  <td className="px-5 py-3 border-r border-b border-slate-100 min-w-[120px]">
@@ -459,6 +465,34 @@ const SupplierProductSelectionPage = () => {
                                     />
                                 </div>
 
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Min Qty for Free Delivery</label>
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          value={formState.freeDeliveryMinQty}
+                                          onChange={(e) => setFormState({...formState, freeDeliveryMinQty: e.target.value})}
+                                          className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all"
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">When to apply</label>
+                                        <select
+                                          value={formState.freeDeliveryMode === 'all' ? 'all' : 'any'}
+                                          onChange={(e) => setFormState({...formState, freeDeliveryMode: e.target.value})}
+                                          disabled={!(Number(formState.movFreeDelivery) > 0 && Number(formState.freeDeliveryMinQty) > 0)}
+                                          className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-xs font-bold text-slate-900 outline-none focus:bg-white focus:border-slate-900 transition-all disabled:opacity-50"
+                                        >
+                                            <option value="any">Either one is enough</option>
+                                            <option value="all">Both are needed</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <p className="text-[10px] font-semibold leading-snug text-slate-400 ml-1">
+                                    Free delivery is decided for this product on its own. Other products in the same order do not count towards it.
+                                </p>
+
                                 <div className="flex gap-3 pt-4">
                                     <button 
                                       onClick={() => setEditingItem(null)}
@@ -475,7 +509,9 @@ const SupplierProductSelectionPage = () => {
                                               unit: formState.unit,
                                               bulkDiscount: Number(formState.bulkDiscount) || 0,
                                               bulkThreshold: Number(formState.bulkThreshold) || 0,
-                                              movFreeDelivery: Number(formState.movFreeDelivery) || 0
+                                              movFreeDelivery: Number(formState.movFreeDelivery) || 0,
+                                              freeDeliveryMinQty: Number(formState.freeDeliveryMinQty) || 0,
+                                              freeDeliveryMode: formState.freeDeliveryMode === 'all' ? 'all' : 'any'
                                           });
                                       }}
                                       className="flex-1 py-4 bg-slate-950 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-slate-900/20 active:scale-95 transition-all"

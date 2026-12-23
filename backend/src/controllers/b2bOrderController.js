@@ -21,6 +21,7 @@ import {
     resolveFeeRule,
     validateGlobalConfig
 } from '../utils/b2bPlatformFee.js';
+import { getFreeDeliveryRule, computeSupplierDelivery } from '../../../shared/freeDelivery.mjs';
 
 const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -39,7 +40,7 @@ const buildSupplierFeeGroups = async (items, pincode) => {
     items.forEach(item => {
         const product = productMap[item.materialId?.toString()];
         const sId = product?.supplierId || '-';
-        if (!groups[sId]) groups[sId] = { supplierId: sId, items: [], goodsSubtotal: 0 };
+        if (!groups[sId]) groups[sId] = { supplierId: sId, items: [], goodsSubtotal: 0, deliveryLines: [] };
         const quantity = Number(item.quantity) || 0;
         const gst = Number(product?.gst) || 18;
         const wholesaleRate = product ? effectiveWholesaleRate(product, quantity) : 0;
@@ -56,11 +57,15 @@ const buildSupplierFeeGroups = async (items, pincode) => {
         });
         if (product) {
             groups[sId].goodsSubtotal += wholesaleRate * quantity;
-            groups[sId].movFreeDelivery = Math.max(
-                Number(groups[sId].movFreeDelivery) || 0,
-                Number(product.movFreeDelivery) || 0
-            );
         }
+        // Free delivery is judged on this product alone (its own amount and quantity, its own rule).
+        groups[sId].deliveryLines.push({
+            materialId: String(item.materialId || ''),
+            name: product?.materialName || item.name || '',
+            rule: getFreeDeliveryRule(product || {}),
+            amount: round2(wholesaleRate * quantity),
+            quantity
+        });
     });
 
     const supplierIds = Object.keys(groups).filter(id => id !== '-');
@@ -78,10 +83,20 @@ const buildSupplierFeeGroups = async (items, pincode) => {
         group.rule = resolveFeeRule(zone, globalConfig);
         group.platformFee = computePlatformFee(group.goodsSubtotal, group.rule);
         const configuredDelivery = Number(zone?.deliveryCharges) || 0;
-        const belowFreeDelivery = group.movFreeDelivery > 0 && group.goodsSubtotal < group.movFreeDelivery;
-        group.deliveryCharge = belowFreeDelivery
-            ? (configuredDelivery > 0 ? configuredDelivery : 50)
-            : (group.movFreeDelivery > 0 ? 0 : configuredDelivery);
+        const delivery = computeSupplierDelivery(group.deliveryLines, configuredDelivery);
+        group.deliveryCharge = delivery.deliveryCharge;
+        group.freeDeliveryLines = delivery.lines.map(l => ({
+            materialId: l.materialId,
+            name: l.name,
+            quantity: l.quantity,
+            amount: l.amount,
+            minAmount: l.rule.minAmount,
+            minQty: l.rule.minQty,
+            mode: l.rule.mode,
+            hasRule: l.hasRule,
+            free: l.free,
+            charge: l.charge
+        }));
         const itemsWithGst = group.items.reduce(
             (sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0),
             0
@@ -313,9 +328,11 @@ export const placeOrdersForVendor = async ({ vendorId, items, shippingAddress, b
                 totalAmount: groupTotal,
                 deliveryCharge: feeGroup.deliveryCharge,
                 freeDelivery: {
-                    threshold: Number(feeGroup.movFreeDelivery) || 0,
+                    // Per-product decision. threshold stays 0: there is no single order-wide minimum any more.
+                    threshold: 0,
                     goodsSubtotal: feeGroup.goodsSubtotal,
-                    applied: (Number(feeGroup.movFreeDelivery) || 0) > 0 && feeGroup.goodsSubtotal >= Number(feeGroup.movFreeDelivery)
+                    applied: feeGroup.freeDeliveryLines.some(l => l.free),
+                    lines: feeGroup.freeDeliveryLines
                 },
                 platformFee: feeGroup.platformFee,
                 platformFeeBase: feeGroup.goodsSubtotal,
@@ -551,6 +568,7 @@ export const quotePlatformFee = async (req, res) => {
                 goodsSubtotal: g.goodsSubtotal,
                 supplierPayableAmount: g.supplierPayableAmount,
                 deliveryCharge: g.deliveryCharge,
+                freeDeliveryLines: g.freeDeliveryLines,
                 platformFee: g.platformFee,
                 rule: g.rule,
                 ruleLabel: describeFeeRule(g.rule)

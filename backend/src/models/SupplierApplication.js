@@ -71,6 +71,8 @@ const supplierApplicationSchema = new mongoose.Schema({
         bulkDiscount: Number,
         bulkThreshold: Number,
         movFreeDelivery: Number,
+        freeDeliveryMinQty: Number,
+        freeDeliveryMode: { type: String, enum: ['any', 'all'] },
         images: [String]
     }],
 

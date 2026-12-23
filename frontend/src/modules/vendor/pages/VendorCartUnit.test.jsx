@@ -45,3 +45,51 @@ describe('the supply cart says what each rate is per', () => {
     expect(await screen.findByText('₹100.00 / Box of 12')).toBeTruthy();
   });
 });
+
+describe('the cart shows free delivery for each product, not for the whole order', () => {
+  const ZONE = 40;
+  const rule = { zoneDeliveryCharge: ZONE };
+  const qtyFor = (materials, qtys) => render(
+    <MemoryRouter initialEntries={[{ pathname: '/vendor/cart-details', state: { cart: qtys, materials, vendorData } }]}>
+      <VendorCartDetailsPage />
+    </MemoryRouter>,
+  );
+
+  it('each product with an offer says whether it ships free, and what it still needs', async () => {
+    qtyFor([
+      { ...base, ...rule, _id: 'a', name: 'Caustic Soda', unit: 'Kg', movFreeDelivery: 500 },          // 5 x ₹100 = ₹500 -> free
+      { ...base, ...rule, _id: 'b', name: 'Floor Cleaner', unit: 'Litre', freeDeliveryMinQty: 10 },    // 4 of 10 -> not free
+    ], { a: 5, b: 4 });
+    const statuses = await screen.findAllByTestId('item-delivery-status');
+    expect(statuses).toHaveLength(2);
+    const free = statuses.find((s) => s.dataset.free === 'true');
+    const paid = statuses.find((s) => s.dataset.free === 'false');
+    expect(free.textContent).toMatch(/Free delivery \(₹500 reached\)/);
+    expect(paid.textContent).toMatch(/Delivery ₹40\.00/);
+    expect(paid.textContent).toMatch(/Add 6 units more of this product for free delivery/);
+  });
+
+  it('a big order of one product does not make another product free', async () => {
+    qtyFor([
+      { ...base, ...rule, _id: 'a', name: 'Caustic Soda', unit: 'Kg', movFreeDelivery: 500 },
+      { ...base, ...rule, _id: 'b', name: 'Plain Soap', unit: 'Kg' },
+    ], { a: 1, b: 50 }); // ₹5,100 in total, but "Caustic Soda" itself is only ₹100 of its ₹500
+    const status = await screen.findByTestId('item-delivery-status');
+    expect(status.dataset.free).toBe('false');
+    expect(status.textContent).toMatch(/Add ₹400 more of this product/);
+    expect(screen.getByTestId('supplier-delivery-strip').dataset.free).toBe('false');
+  });
+
+  it('when every product earns it, the supplier strip says free', async () => {
+    qtyFor([{ ...base, ...rule, _id: 'a', name: 'Caustic Soda', unit: 'Kg', movFreeDelivery: 100 }], { a: 2 });
+    const strip = await screen.findByTestId('supplier-delivery-strip');
+    expect(strip.dataset.free).toBe('true');
+    expect(strip.textContent).toMatch(/Free delivery on every product/);
+  });
+
+  it('a product with no offer shows no per-product status', async () => {
+    qtyFor([{ ...base, ...rule, _id: 'a', name: 'Plain Soap', unit: 'Kg' }], { a: 2 });
+    await screen.findByText('Plain Soap');
+    expect(screen.queryByTestId('item-delivery-status')).toBeNull();
+  });
+});

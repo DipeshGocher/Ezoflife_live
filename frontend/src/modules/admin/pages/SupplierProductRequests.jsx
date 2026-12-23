@@ -19,6 +19,7 @@ import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
 import { vendorMasterSupplyApi } from '../../../lib/api';
 import PageHeader from '../components/common/PageHeader';
+import { getFreeDeliveryRule, describeFreeDeliveryRule } from '../../../../../shared/freeDelivery.mjs';
 import FilterField from "../components/common/FilterLabel";
 
 export default function SupplierProductRequests() {
@@ -157,7 +158,7 @@ export default function SupplierProductRequests() {
         "Supplier Name", "Product Name", "Brand", "Category Name", 
         "Sub Category Name", "Wholesale Price", "Bulk Discount (%)", 
         "Min Bulk Quantity", "GST (%)", "HSN Code", "Pack Size", 
-        "MOV Free Delivery", "Delivery Frequency", "Description"
+        "MOV Free Delivery", "Free Delivery Min Qty", "Free Delivery Mode", "Delivery Frequency", "Description"
       ];
       
       const rows = filteredData.map(row => [
@@ -173,6 +174,8 @@ export default function SupplierProductRequests() {
         row.hsnCode || '',
         row.quantity || '',
         row.movFreeDelivery || 0,
+        row.freeDeliveryMinQty || 0,
+        row.freeDeliveryMode === 'all' ? 'all' : 'any',
         row.deliveryFrequency || '',
         row.description || 'No description provided.'
       ]);
@@ -746,8 +749,8 @@ export default function SupplierProductRequests() {
                       <span className="text-xs font-black text-slate-800 uppercase tracking-wider">{detailProduct.deliveryFrequency || '-'}</span>
                     </div>
                     <div className="border border-slate-100 p-4 rounded-2xl flex flex-col justify-center">
-                      <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">MOV for Free Delivery</span>
-                      <span className="text-xs font-black text-slate-800">₹{detailProduct.movFreeDelivery || 0}</span>
+                      <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Free Delivery (this product)</span>
+                      <span className="text-xs font-black text-slate-800">{describeFreeDeliveryRule(getFreeDeliveryRule(detailProduct)) || 'Not offered'}</span>
                     </div>
                   </div>
                 </div>

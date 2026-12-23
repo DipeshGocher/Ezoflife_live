@@ -11,6 +11,7 @@ import { httpStatusForError } from '../utils/errorResponse.js';
 import SystemConfig from '../models/SystemConfig.js';
 import User from '../models/User.js';
 import { describeFeeRule, loadGlobalFeeConfig, resolveFeeRule } from '../utils/b2bPlatformFee.js';
+import { checkFreeDeliveryFields } from '../../../shared/freeDelivery.mjs';
 
 const logToFile = (msg) => {
     try {
@@ -134,6 +135,8 @@ const checkRateFields = (body, { isCreate }) => {
     for (const field of ['costPrice', 'bulkDiscount', 'bulkThreshold', 'movFreeDelivery']) {
         if (body[field] !== undefined && body[field] !== '' && parseRate(body[field]) === null) return { error: `${field} must be a number, zero or more.` };
     }
+    const freeDeliveryError = checkFreeDeliveryFields(body);
+    if (freeDeliveryError) return { error: freeDeliveryError };
     if (body.quantity !== undefined && body.quantity !== null && String(body.quantity).trim() !== '' && String(body.quantity).trim() !== '-'
         && !/^\d+(\.\d+)?(\s+\S.*)?$/.test(String(body.quantity).trim())) {
         return { error: 'Enter the available stock as a number, like 500.' };
@@ -154,7 +157,7 @@ export const vendorMasterSupplyController = {
             const { 
                 materialName, categoryId, categoryName, subCategoryName, hsnCode, gst, brand, quantity, 
                 wholesaleRate, costPrice, bulkDiscount, bulkThreshold, isActive,
-                deliveryFrequency, movFreeDelivery, supplierId, supplierFacilityName,
+                deliveryFrequency, movFreeDelivery, freeDeliveryMinQty, freeDeliveryMode, supplierId, supplierFacilityName,
                 description, images
             } = req.body;
             
@@ -213,6 +216,8 @@ export const vendorMasterSupplyController = {
                 approvalStatus: supplierId === '-' ? 'Approved' : 'Pending',
                 deliveryFrequency,
                 movFreeDelivery,
+                freeDeliveryMinQty: Number(freeDeliveryMinQty) || 0,
+                freeDeliveryMode: freeDeliveryMode === 'all' ? 'all' : 'any',
                 supplierId,
                 supplierFacilityName,
                 serialNumber: nextSerial,
@@ -361,7 +366,7 @@ export const vendorMasterSupplyController = {
                 materialName, categoryId, hsnCode, gst, brand, quantity, 
                 wholesaleRate, costPrice, bulkDiscount, bulkThreshold, isActive,
                 approvalStatus, adminMessage,
-                deliveryFrequency, movFreeDelivery, supplierId, supplierFacilityName,
+                deliveryFrequency, movFreeDelivery, freeDeliveryMinQty, freeDeliveryMode, supplierId, supplierFacilityName,
                 description, images
             } = req.body;
 
@@ -377,11 +382,14 @@ export const vendorMasterSupplyController = {
                 materialName, hsnCode, gst, brand, quantity, 
                 wholesaleRate, costPrice, bulkDiscount, bulkThreshold, isActive,
                 approvalStatus, adminMessage,
-                deliveryFrequency, movFreeDelivery, supplierId, supplierFacilityName,
+                deliveryFrequency, movFreeDelivery, freeDeliveryMinQty, freeDeliveryMode, supplierId, supplierFacilityName,
                 description, images
             };
             if (rateCheck.unit !== undefined) updates.unit = rateCheck.unit;
             else delete updates.unit;
+            // A blank box means "no minimum quantity" / the default rule, not a value to skip.
+            if (freeDeliveryMinQty !== undefined) updates.freeDeliveryMinQty = Number(freeDeliveryMinQty) || 0;
+            if (freeDeliveryMode !== undefined) updates.freeDeliveryMode = freeDeliveryMode === 'all' ? 'all' : 'any';
             if (req.user?.role !== 'Admin') {
                 // Suppliers can't approve their own edits or hand the product to someone else.
                 updates.approvalStatus = 'Pending';
@@ -503,6 +511,8 @@ export const vendorMasterSupplyController = {
                         isActive: itemIsActive,
                         deliveryFrequency: itemData.deliveryFrequency || 'Weekly',
                         movFreeDelivery: Number(itemData.movFreeDelivery) || 0,
+                        freeDeliveryMinQty: Number(itemData.freeDeliveryMinQty) || 0,
+                        freeDeliveryMode: String(itemData.freeDeliveryMode || '').toLowerCase() === 'all' ? 'all' : 'any',
                         supplierId: itemData.supplierId || 'SUP-001',
                         supplierFacilityName: itemData.supplierFacilityName || 'Main Facility',
                         serialNumber: currentSerial
@@ -686,6 +696,11 @@ export const vendorMasterSupplyController = {
                     movFreeDelivery: (item.movFreeDelivery !== undefined && item.movFreeDelivery !== null && Number(item.movFreeDelivery) > 0)
                         ? Number(item.movFreeDelivery)
                         : (Number(supplierZoneMap[item.supplierId]?.minOrderValue) || 0),
+                    freeDeliveryMinQty: Number(item.freeDeliveryMinQty) || 0,
+                    freeDeliveryMode: item.freeDeliveryMode === 'all' ? 'all' : 'any',
+                    // The supplier zone's own delivery charge (what order placement uses), apart from the legacy
+                    // `deliveryCharges` below that folds in a ₹50 default.
+                    zoneDeliveryCharge: Number(supplierZoneMap[item.supplierId]?.deliveryCharges) || 0,
                     deliveryCharges: (supplierZoneMap[item.supplierId]?.deliveryCharges !== undefined && Number(supplierZoneMap[item.supplierId]?.deliveryCharges) > 0)
                         ? Number(supplierZoneMap[item.supplierId]?.deliveryCharges)
                         : ((item.deliveryCharges !== undefined && Number(item.deliveryCharges) > 0)

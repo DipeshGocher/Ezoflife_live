@@ -1,3 +1,5 @@
+import { getFreeDeliveryRule, computeSupplierDelivery } from "../../../../../shared/freeDelivery.mjs";
+
 export const parseSupplierInfo = (facilityName, phoneFromItem) => {
   let name = facilityName || "";
   let phone = phoneFromItem || "";
@@ -96,13 +98,9 @@ export const calculateVendorCart = (cart, materials) => {
         items.push(itemData);
 
         const sId = item.supplierId || "default-supplier";
-        const itemMov = Number(item.movFreeDelivery) || 0;
-        const itemDelivery =
-          Number(item.deliveryCharges) > 0
-            ? Number(item.deliveryCharges)
-            : itemMov > 0
-              ? 50
-              : 0;
+        // The supplier zone's own delivery charge. (`deliveryCharges` on older catalog rows already folds in a
+        // ₹50 default for products with a free-delivery minimum, which must not apply to products without one.)
+        const zoneDelivery = Number(item.zoneDeliveryCharge ?? item.deliveryCharges) || 0;
 
         if (!supplierGroups[sId]) {
           const parsedInfo = parseSupplierInfo(
@@ -122,20 +120,25 @@ export const calculateVendorCart = (cart, materials) => {
             subTotal: 0,
             gstTotal: 0,
             totalAmount: 0,
-            movFreeDelivery: itemMov,
-            deliveryCharges: itemDelivery,
+            zoneDeliveryCharge: zoneDelivery,
+            deliveryLines: [],
             platformFeeRule: item.platformFeeRule || null,
             platformFeeLabel: item.platformFeeLabel || "",
             payableToSupplier: 0,
           };
-        } else {
-          if (itemMov > supplierGroups[sId].movFreeDelivery) {
-            supplierGroups[sId].movFreeDelivery = itemMov;
-          }
-          if (itemDelivery > supplierGroups[sId].deliveryCharges) {
-            supplierGroups[sId].deliveryCharges = itemDelivery;
-          }
+        } else if (zoneDelivery > supplierGroups[sId].zoneDeliveryCharge) {
+          supplierGroups[sId].zoneDeliveryCharge = zoneDelivery;
         }
+
+        // Free delivery is judged on this product alone: its own amount (after bulk discount, before GST),
+        // its own quantity and its own rule. Same function the server uses when the order is placed.
+        supplierGroups[sId].deliveryLines.push({
+          materialId: id,
+          name: item.name,
+          rule: getFreeDeliveryRule(item),
+          amount: itemWholesaleTotal,
+          quantity: qty,
+        });
 
         supplierGroups[sId].items.push(itemData);
         supplierGroups[sId].subTotal += itemWholesaleTotal;
@@ -148,22 +151,23 @@ export const calculateVendorCart = (cart, materials) => {
   let deliveryTotal = 0;
   let finalPlatformFeeTotal = 0;
   Object.values(supplierGroups).forEach((group) => {
-    let deliveryFee = 0;
-    const isBelowThreshold =
-      group.movFreeDelivery > 0 && group.subTotal < group.movFreeDelivery;
+    const delivery = computeSupplierDelivery(
+      group.deliveryLines,
+      group.zoneDeliveryCharge,
+    );
+    const deliveryFee = delivery.deliveryCharge;
+    deliveryTotal += deliveryFee;
 
-    if (isBelowThreshold) {
-      deliveryFee = group.deliveryCharges > 0 ? group.deliveryCharges : 50;
-      deliveryTotal += deliveryFee;
-      group.isFreeDelivery = false;
-    } else if (group.movFreeDelivery > 0) {
-      deliveryFee = 0;
-      group.isFreeDelivery = true;
-    } else {
-      deliveryFee = group.deliveryCharges || 0;
-      group.isFreeDelivery = deliveryFee === 0;
-    }
-
+    // Each product line says whether it ships free, what it still needs and what it is charged.
+    group.deliveryLines = delivery.lines;
+    const byId = {};
+    delivery.lines.forEach((l) => {
+      byId[l.materialId] = l;
+    });
+    group.items.forEach((it) => {
+      it.freeDelivery = byId[it.materialId] || null;
+    });
+    group.isFreeDelivery = deliveryFee === 0;
     group.effectiveDeliveryFee = deliveryFee;
     group.payableToSupplier = group.subTotal + group.gstTotal + deliveryFee;
 

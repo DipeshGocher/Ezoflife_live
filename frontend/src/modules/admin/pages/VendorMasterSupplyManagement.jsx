@@ -12,6 +12,7 @@ import {
     Plus, Edit2, X, Download, Upload, FileSpreadsheet, CheckCircle2, AlertTriangle, Loader2, PlusCircle
 } from 'lucide-react';
 import PageHeader from '../components/common/PageHeader';
+import { getFreeDeliveryRule, describeFreeDeliveryRule } from '../../../../../shared/freeDelivery.mjs';
 import DataGrid from '../components/tables/DataGrid';
 import FilterField from "../components/common/FilterLabel";
 
@@ -39,6 +40,8 @@ const VendorMasterSupplyManagement = () => {
         isActive: 'y',
         deliveryFrequency: 'Weekly',
         movFreeDelivery: '0',
+        freeDeliveryMinQty: '0',
+        freeDeliveryMode: 'any',
         supplierId: 'SUP-001',
         supplierFacilityName: 'Main Facility',
         description: '',
@@ -110,7 +113,7 @@ const VendorMasterSupplyManagement = () => {
             toast.error('No master supplies available to download');
             return;
         }
-        const headers = ['Zone', 'SKU ID', 'Category ID', 'HSN Code', 'GST', 'Brand', 'Material Name', 'Quantity', 'Wholesale Rate', 'Unit', 'Bulk Discount (%)', 'Bulk Threshold', 'Active', 'Delivery Frequency', 'MOV Free Delivery', 'Supplier ID', 'Supplier Facility Name', 'Platform Fee Rule', 'Platform Fee / Unit (est.)'];
+        const headers = ['Zone', 'SKU ID', 'Category ID', 'HSN Code', 'GST', 'Brand', 'Material Name', 'Quantity', 'Wholesale Rate', 'Unit', 'Bulk Discount (%)', 'Bulk Threshold', 'Active', 'Delivery Frequency', 'MOV Free Delivery', 'Supplier ID', 'Supplier Facility Name', 'Platform Fee Rule', 'Platform Fee / Unit (est.)', 'Free Delivery Min Qty', 'Free Delivery Mode'];
         const rows = supplies.map(s => [
             s.zoneName || '—',
             s.skuId || '—',
@@ -132,7 +135,9 @@ const VendorMasterSupplyManagement = () => {
             s.platformFeeLabel || 'No fee',
             s.platformFeeRule?.type === 'PERCENTAGE'
                 ? ((s.wholesaleRate || 0) * (s.platformFeeRule.value || 0) / 100).toFixed(2)
-                : ''
+                : '',
+            s.freeDeliveryMinQty || 0,
+            s.freeDeliveryMode === 'all' ? 'all' : 'any'
         ]);
 
         const csvRows = [
@@ -156,12 +161,13 @@ const VendorMasterSupplyManagement = () => {
         const headers = [
             'materialName', 'mainCategory', 'subCategory', 'hsnCode', 'gst', 
             'brand', 'quantity', 'wholesaleRate', 'unit', 'bulkDiscount', 'bulkThreshold', 
-            'isActive', 'deliveryFrequency', 'movFreeDelivery', 'supplierId', 'supplierFacilityName'
+            'isActive', 'deliveryFrequency', 'movFreeDelivery', 'supplierId', 'supplierFacilityName',
+            'freeDeliveryMinQty', 'freeDeliveryMode'
         ];
         const sample = [
-            ['Ultra Clean Liquid Soap', 'Supplier Category A', 'Item Type X', '2800', '18', 'Generic', '10', '450', 'Litre', '5', '10', 'y', 'Weekly', '2000', 'SUP-001', 'Main Facility'],
-            ['Specialist Spray Solvent', 'Supplier Category B', 'Item Type Y', '2800', '18', 'Brand Y', '5', '320', 'Litre', '8', '20', 'y', 'Bi-weekly', '1500', 'SUP-002', 'North Facility'],
-            ['Soft Fiber Dryer Sheets', 'Supplier Category C', 'Item Type Z', '2800', '18', 'Brand Z', '100', '120', 'Piece', '0', '0', 'n', 'Monthly', '0', 'SUP-001', 'Main Facility']
+            ['Ultra Clean Liquid Soap', 'Supplier Category A', 'Item Type X', '2800', '18', 'Generic', '10', '450', 'Litre', '5', '10', 'y', 'Weekly', '2000', 'SUP-001', 'Main Facility', '0', 'any'],
+            ['Specialist Spray Solvent', 'Supplier Category B', 'Item Type Y', '2800', '18', 'Brand Y', '5', '320', 'Litre', '8', '20', 'y', 'Bi-weekly', '1500', 'SUP-002', 'North Facility', '10', 'any'],
+            ['Soft Fiber Dryer Sheets', 'Supplier Category C', 'Item Type Z', '2800', '18', 'Brand Z', '100', '120', 'Piece', '0', '0', 'n', 'Monthly', '0', 'SUP-001', 'Main Facility', '0', 'any']
         ];
         const ws = XLSX.utils.aoa_to_sheet([headers, ...sample]);
         const wb = XLSX.utils.book_new();
@@ -209,6 +215,8 @@ const VendorMasterSupplyManagement = () => {
                     const isActive = String(row['isActive'] || row['Active'] || 'y').toLowerCase().trim();
                     const deliveryFrequency = row['deliveryFrequency'] || row['Delivery Frequency'] || 'Weekly';
                     const movFreeDelivery = row['movFreeDelivery'] || row['MOV for Free Delivery'] || 0;
+                    const freeDeliveryMinQty = row['freeDeliveryMinQty'] || row['Free Delivery Min Qty'] || 0;
+                    const freeDeliveryMode = String(row['freeDeliveryMode'] || row['Free Delivery Mode'] || 'any').toLowerCase().trim();
                     const supplierId = row['supplierId'] || row['Supplier ID'] || 'SUP-001';
                     const supplierFacilityName = row['supplierFacilityName'] || row['Supplier Facility Name'] || 'Main Facility';
 
@@ -233,6 +241,8 @@ const VendorMasterSupplyManagement = () => {
                         isActive: (isActive === 'n' || isActive === 'no' || isActive === 'false') ? 'n' : 'y',
                         deliveryFrequency: String(deliveryFrequency).trim(),
                         movFreeDelivery: Number(movFreeDelivery) || 0,
+                        freeDeliveryMinQty: Number(freeDeliveryMinQty) || 0,
+                        freeDeliveryMode: freeDeliveryMode === 'all' ? 'all' : 'any',
                         supplierId: String(supplierId).trim(),
                         supplierFacilityName: String(supplierFacilityName).trim(),
                         _valid: !!String(materialName).trim() && !!matchingCatObj,
@@ -321,6 +331,8 @@ const VendorMasterSupplyManagement = () => {
                 isActive: supply.isActive || 'y',
                 deliveryFrequency: supply.deliveryFrequency || 'Weekly',
                 movFreeDelivery: supply.movFreeDelivery || '0',
+                freeDeliveryMinQty: supply.freeDeliveryMinQty || '0',
+                freeDeliveryMode: supply.freeDeliveryMode || 'any',
                 supplierId: supply.supplierId || 'SUP-001',
                 supplierFacilityName: supply.supplierFacilityName || 'Main Facility',
                 description: supply.description || '',
@@ -342,6 +354,8 @@ const VendorMasterSupplyManagement = () => {
                 isActive: 'y',
                 deliveryFrequency: 'Weekly',
                 movFreeDelivery: '0',
+                freeDeliveryMinQty: '0',
+                freeDeliveryMode: 'any',
                 supplierId: 'SUP-001',
                 supplierFacilityName: 'Main Facility',
                 description: '',
@@ -403,7 +417,9 @@ const VendorMasterSupplyManagement = () => {
                 wholesaleRate: Number(formData.wholesaleRate) || 0,
                 bulkDiscount: Number(formData.bulkDiscount) || 0,
                 bulkThreshold: Number(formData.bulkThreshold) || 0,
-                movFreeDelivery: Number(formData.movFreeDelivery) || 0
+                movFreeDelivery: Number(formData.movFreeDelivery) || 0,
+                freeDeliveryMinQty: Number(formData.freeDeliveryMinQty) || 0,
+                freeDeliveryMode: formData.freeDeliveryMode === 'all' ? 'all' : 'any'
             };
             if (editingSupply) {
                 await vendorMasterSupplyApi.update(editingSupply._id, payload);
@@ -592,11 +608,11 @@ const VendorMasterSupplyManagement = () => {
             )
         },
         {
-            header: 'MOV for Free Delivery',
+            header: 'Free Delivery (per product)',
             key: 'movFreeDelivery',
-            render: (val) => (
+            render: (val, row) => (
                 <span className="text-slate-500 font-bold tabular-nums text-[10px]">
-                    {val === 0 || val === '-' || val === undefined || val === null ? '—' : `₹${val}`}
+                    {describeFreeDeliveryRule(getFreeDeliveryRule(row)) || '—'}
                 </span>
             )
         },
@@ -972,6 +988,30 @@ const VendorMasterSupplyManagement = () => {
                                         onChange={e => setFormData({...formData, movFreeDelivery: e.target.value})}
                                         className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-sm text-[11px] font-bold text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none"
                                     />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Min Qty for Free Delivery</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={formData.freeDeliveryMinQty}
+                                        onChange={e => setFormData({...formData, freeDeliveryMinQty: e.target.value})}
+                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-sm text-[11px] font-bold text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none"
+                                    />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block ml-1">Free Delivery Applies When</label>
+                                    <select
+                                        value={formData.freeDeliveryMode === 'all' ? 'all' : 'any'}
+                                        onChange={e => setFormData({...formData, freeDeliveryMode: e.target.value})}
+                                        disabled={!(Number(formData.movFreeDelivery) > 0 && Number(formData.freeDeliveryMinQty) > 0)}
+                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-sm text-[11px] font-bold text-slate-900 focus:bg-white focus:border-slate-900 transition-all outline-none disabled:opacity-50"
+                                    >
+                                        <option value="any">Amount or quantity (either one)</option>
+                                        <option value="all">Amount and quantity (both)</option>
+                                    </select>
                                 </div>
 
                                 <div className="space-y-1.5">

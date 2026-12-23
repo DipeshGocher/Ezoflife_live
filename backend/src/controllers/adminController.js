@@ -409,6 +409,8 @@ export const approveSupplier = async (req, res) => {
                                     ? application.deliveryFrequency.join(', ')
                                     : '-',
                                 movFreeDelivery: selectedItem.movFreeDelivery || 0,
+                                freeDeliveryMinQty: selectedItem.freeDeliveryMinQty || 0,
+                                freeDeliveryMode: selectedItem.freeDeliveryMode === "all" ? "all" : "any",
                                 supplierId: supplierId,
                                 supplierFacilityName: application.registeredBusinessName,
                                 serialNumber: nextSerial

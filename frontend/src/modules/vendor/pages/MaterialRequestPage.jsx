@@ -9,6 +9,8 @@ import toast from "react-hot-toast";
 import B2BInvoicePrint from "../components/B2BInvoicePrint";
 import { Printer, X, FileText } from "lucide-react";
 import { rateText } from "../../../shared/utils/supplyUnit";
+import { calculateVendorCart } from "../utils/vendorCartCalculations";
+import { getFreeDeliveryRule, describeFreeDeliveryRule } from "../../../../../shared/freeDelivery.mjs";
 
 const parseSupplierInfo = (facilityName, phoneFromItem) => {
   let name = facilityName || "";
@@ -264,7 +266,6 @@ const MaterialRequestPage = () => {
   const totalItems = Object.values(cart).reduce((a, b) => a + b, 0);
   const { totalDeliveryCharges, grandTotal } = useMemo(() => {
     let subTotal = 0;
-    const supplierGroups = {};
 
     Object.entries(cart).forEach(([id, qty]) => {
       if (qty > 0) {
@@ -277,56 +278,19 @@ const MaterialRequestPage = () => {
           const finalItemPrice = hasBulkDiscount
             ? item.price - (item.price * item.bulkDiscount) / 100
             : item.price;
-
-          const itemTotal = finalItemPrice * qty;
-          subTotal += itemTotal;
-
-          const itemMov = Number(item.movFreeDelivery) || 0;
-          const itemDelivery =
-            Number(item.deliveryCharges) > 0
-              ? Number(item.deliveryCharges)
-              : itemMov > 0
-                ? 50
-                : 0;
-
-          if (!supplierGroups[item.supplierId]) {
-            supplierGroups[item.supplierId] = {
-              totalAmount: 0,
-              movFreeDelivery: itemMov,
-              deliveryCharges: itemDelivery,
-            };
-          } else {
-            if (itemMov > supplierGroups[item.supplierId].movFreeDelivery) {
-              supplierGroups[item.supplierId].movFreeDelivery = itemMov;
-            }
-            if (
-              itemDelivery > supplierGroups[item.supplierId].deliveryCharges
-            ) {
-              supplierGroups[item.supplierId].deliveryCharges = itemDelivery;
-            }
-          }
-          supplierGroups[item.supplierId].totalAmount += itemTotal;
+          subTotal += finalItemPrice * qty;
         }
       }
     });
 
-    let deliveryTotal = 0;
-    Object.values(supplierGroups).forEach((group) => {
-      if (
-        group.movFreeDelivery > 0 &&
-        group.totalAmount < group.movFreeDelivery
-      ) {
-        deliveryTotal += group.deliveryCharges > 0 ? group.deliveryCharges : 50;
-      } else if (group.movFreeDelivery === 0 && group.deliveryCharges > 0) {
-        deliveryTotal += group.deliveryCharges;
-      }
-    });
+    // Free delivery is decided per product; this is the same calculation the checkout page and the
+    // server use, so the figure shown here is the figure that is charged.
+    const deliveryTotal = calculateVendorCart(cart, materials).totalDeliveryCharges;
 
     return {
       itemSubtotal: subTotal,
       totalDeliveryCharges: deliveryTotal,
       grandTotal: subTotal + deliveryTotal,
-      supplierTotals: supplierGroups,
     };
   }, [cart, materials]);
 
@@ -1481,8 +1445,8 @@ const MaterialRequestPage = () => {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-blue-50/60 p-4 rounded-[1.4rem] border border-blue-100">
-                    <h5 className="text-[9px] font-black text-blue-500 uppercase tracking-widest">Free Delivery Above</h5>
-                    <p className="text-base font-black text-blue-900 mt-1">{Number(detailModal.item.movFreeDelivery) > 0 ? `₹${detailModal.item.movFreeDelivery}` : "No minimum"}</p>
+                    <h5 className="text-[9px] font-black text-blue-500 uppercase tracking-widest">Free Delivery On This Product</h5>
+                    <p data-testid="item-free-delivery-rule" className="text-base font-black text-blue-900 mt-1">{describeFreeDeliveryRule(getFreeDeliveryRule(detailModal.item)) || "No minimum"}</p>
                   </div>
                   <div className="bg-amber-50/60 p-4 rounded-[1.4rem] border border-amber-100">
                     <h5 className="text-[9px] font-black text-amber-600 uppercase tracking-widest">Delivery Charge</h5>

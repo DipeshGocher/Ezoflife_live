@@ -21,8 +21,41 @@ import {
 import { b2bOrderApi, authApi } from "../../../lib/api";
 import toast from "react-hot-toast";
 import { calculateVendorCart } from "../utils/vendorCartCalculations";
+import {
+  describeFreeDeliveryRule,
+  freeDeliveryShortfall,
+} from "../../../../../shared/freeDelivery.mjs";
 import RepeatOrderOption from "../components/RepeatOrderOption";
 import { unitLabel } from "../../../shared/utils/supplyUnit";
+
+/**
+ * One product's free-delivery status. Free delivery is decided per product, so a product that
+ * has not reached ITS minimum says what it still needs and what it is charged.
+ */
+const ItemDeliveryStatus = ({ line }) => {
+  if (!line || !line.hasRule) return null;
+  const offer = describeFreeDeliveryRule(line.rule);
+  if (line.free) {
+    return (
+      <p
+        data-testid="item-delivery-status"
+        data-free="true"
+        className="mt-1 text-[10px] font-bold text-emerald-700 flex items-center gap-1">
+        <Truck className="w-3 h-3 shrink-0" /> Free delivery ({offer} reached)
+      </p>
+    );
+  }
+  const { text } = freeDeliveryShortfall(line.rule, line);
+  return (
+    <p
+      data-testid="item-delivery-status"
+      data-free="false"
+      className="mt-1 text-[10px] font-semibold text-amber-700 leading-snug">
+      <span className="font-black">Delivery ₹{Number(line.charge).toFixed(2)}.</span>{" "}
+      {text || `Free delivery from ${offer}.`}
+    </p>
+  );
+};
 
 const VendorCartDetailsPage = () => {
   const navigate = useNavigate();
@@ -358,19 +391,6 @@ const VendorCartDetailsPage = () => {
 
         {/* Multi-Supplier Order Cards */}
         {groupedCarts.map((group, gIdx) => {
-          const hasThreshold = group.movFreeDelivery > 0;
-          const isFree = group.isFreeDelivery;
-          const diffForFree = Math.max(
-            0,
-            group.movFreeDelivery - group.subTotal,
-          );
-          const progressPercent = hasThreshold
-            ? Math.min(
-                100,
-                Math.round((group.subTotal / group.movFreeDelivery) * 100),
-              )
-            : 100;
-
           return (
             <div
               key={group.supplierId || gIdx}
@@ -401,76 +421,42 @@ const VendorCartDetailsPage = () => {
                   </div>
                 </div>
 
-                {/* Free Delivery Threshold Progress Tracker */}
-                {hasThreshold ? (
-                  <div className="mt-4 p-3.5 rounded-2xl border border-slate-200/60 bg-white transition-all duration-300">
-                    {!isFree ? (
-                      <div className="space-y-2 bg-amber-50/70 border border-amber-200/80 -m-3.5 p-3.5 rounded-2xl">
-                        <div className="flex items-center justify-between text-xs font-bold text-amber-900">
-                          <span className="flex items-center gap-1.5">
-                            <Truck className="w-4 h-4 text-amber-600 shrink-0" />
-                            Add{" "}
-                            <span className="font-extrabold text-amber-700">
-                              ₹{diffForFree.toFixed(2)}
-                            </span>{" "}
-                            more for FREE Delivery!
-                          </span>
-                          <span className="text-[11px] font-black text-amber-800">
-                            ₹{group.subTotal.toFixed(0)} / ₹
-                            {group.movFreeDelivery}
-                          </span>
-                        </div>
-                        {/* Progress Bar */}
-                        <div className="w-full bg-amber-200/80 rounded-full h-2 overflow-hidden">
-                          <motion.div
-                            initial={{ width: 0 }}
-                            animate={{ width: `${progressPercent}%` }}
-                            transition={{ duration: 0.6, ease: "easeOut" }}
-                            className="bg-amber-500 h-full rounded-full"
-                          />
-                        </div>
-                        <p className="text-[10px] text-amber-700/90 font-medium">
-                          Orders under ₹{group.movFreeDelivery} carry standard
-                          delivery fee of ₹
-                          {group.effectiveDeliveryFee.toFixed(2)}.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200/80 -m-3.5 p-3.5 rounded-2xl">
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 shrink-0">
-                            <Sparkles className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <p className="text-xs font-black text-emerald-900">
-                              FREE Delivery Unlocked!
-                            </p>
-                            <p className="text-[10px] text-emerald-700 font-medium">
-                              {group.supplierName} gives free delivery when an order from them is ₹{group.movFreeDelivery} or more. Yours is ₹{group.subTotal.toFixed(0)}.
-                            </p>
-                          </div>
-                        </div>
-                        <span className="text-[10px] font-black bg-emerald-600 text-white px-2.5 py-1 rounded-full uppercase tracking-wider">
-                          FREE
+                {/* Free delivery is decided per product: this strip is the total, each item below shows its own status */}
+                {(() => {
+                  const ruled = group.deliveryLines.filter((l) => l.hasRule);
+                  const freeCount = ruled.filter((l) => l.free).length;
+                  const allFree = group.effectiveDeliveryFee === 0;
+                  return (
+                    <div
+                      data-testid="supplier-delivery-strip"
+                      data-free={allFree ? "true" : "false"}
+                      className={`mt-3 flex items-center justify-between gap-3 text-xs px-3 py-2.5 rounded-xl border ${
+                        allFree
+                          ? "bg-emerald-50 border-emerald-200/80 text-emerald-900"
+                          : "bg-amber-50/70 border-amber-200/80 text-amber-900"
+                      }`}>
+                      <span className="flex items-center gap-1.5 text-[11px] font-semibold min-w-0">
+                        {allFree ? (
+                          <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        ) : (
+                          <Truck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        )}
+                        <span>
+                          {allFree
+                            ? "Free delivery on every product from this supplier"
+                            : ruled.length === 0
+                              ? "Supplier standard delivery"
+                              : freeCount === ruled.length
+                                ? "Products without a free-delivery offer share one delivery charge"
+                                : `Free delivery on ${freeCount} of ${ruled.length} product${ruled.length === 1 ? "" : "s"} with a free-delivery offer`}
                         </span>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="mt-3 flex items-center justify-between text-xs text-slate-500 bg-slate-100/70 px-3 py-2 rounded-xl">
-                    <span className="flex items-center gap-1.5 text-[11px] font-medium">
-                      <Truck className="w-3.5 h-3.5 text-slate-400" />
-                      {group.effectiveDeliveryFee === 0
-                        ? "Free delivery on this supplier"
-                        : "Supplier Standard Delivery"}
-                    </span>
-                    <span className="font-bold text-slate-700 text-[11px]">
-                      {group.effectiveDeliveryFee === 0
-                        ? "FREE"
-                        : `₹${group.effectiveDeliveryFee.toFixed(2)}`}
-                    </span>
-                  </div>
-                )}
+                      </span>
+                      <span className="font-black text-[11px] shrink-0">
+                        {allFree ? "FREE" : `₹${group.effectiveDeliveryFee.toFixed(2)}`}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Itemized List for this Supplier */}
@@ -519,6 +505,7 @@ const VendorCartDetailsPage = () => {
                               </span>
                             )}
                           </div>
+                          <ItemDeliveryStatus line={item.freeDelivery} />
                         </div>
                       </div>
 

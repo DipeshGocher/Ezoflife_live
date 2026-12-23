@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { BASE_URL } from '../../../lib/api';
 import { rateText } from '../../../shared/utils/supplyUnit';
+import { getFreeDeliveryRule, describeFreeDeliveryRule } from '../../../../../shared/freeDelivery.mjs';
 
 const REVISION_FLAGS = [
   { id: 'registeredBusinessName', label: 'Business Name' },
@@ -305,9 +306,9 @@ const AdminSupplierRequestDetailPage = () => {
                                         </p>
                                     </div>
                                     <div>
-                                        <p className="text-[8px] font-black text-slate-400 uppercase mb-0.5">Free Delivery MOV</p>
+                                        <p className="text-[8px] font-black text-slate-400 uppercase mb-0.5">Free Delivery (this product)</p>
                                         <p className="text-[11px] font-bold text-slate-800 tabular-nums">
-                                            {p.movFreeDelivery === 0 || p.movFreeDelivery === '-' || !p.movFreeDelivery ? '—' : `₹${p.movFreeDelivery}`}
+                                            {describeFreeDeliveryRule(getFreeDeliveryRule(p)) || '—'}
                                         </p>
                                     </div>
                                 </div>
